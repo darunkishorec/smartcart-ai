@@ -1,0 +1,60 @@
+/**
+ * SmartCart AI design tokens.
+ *
+ * Single source of truth for color, elevation and sizing decisions.
+ * Values are exposed as CSS custom properties and mapped into Tailwind
+ * utilities through tailwind.preset.cjs.
+ *
+ * Theme strategy: light theme is canonical for the customer app.
+ * Admin dark mode (Phase 03) will override the same variables under
+ * a `.dark` scope — components must always use semantic token
+ * utilities (bg-surface, text-foreground, ...) never raw hex.
+ */
+
+:root {
+  /* Brand — emerald */
+  --color-primary: #059669;
+  --color-primary-hover: #047857;
+  --color-primary-soft: #d1fae5;
+  --color-primary-foreground: #ffffff;
+
+  /* Surfaces */
+  --color-background: #fafaf9; /* warm off-white */
+  --color-surface: #ffffff;
+  --color-surface-raised: #ffffff;
+
+  /* Text */
+  --color-foreground: #1c1917; /* deep charcoal */
+  --color-muted: #78716c;
+  --color-subtle: #a8a29e;
+
+  /* Lines & fills */
+  --color-border: #e7e5e4;
+  --color-border-strong: #d6d3d1;
+  --color-fill: #f5f5f4; /* stone-100, subtle tinted surfaces */
+
+  /* Status */
+  --color-success: #16a34a;
+  --color-success-soft: #dcfce7;
+  --color-warning: #f59e0b;
+  --color-warning-soft: #fef3c7;
+  --color-danger: #dc2626;
+  --color-danger-soft: #fee2e2;
+  --color-info: #0284c7;
+  --color-info-soft: #e0f2fe;
+
+  /* Elevation — kept deliberately subtle (premium retail, not glassy) */
+  --shadow-card: 0 1px 2px rgb(28 25 23 / 0.04), 0 1px 3px rgb(28 25 23 / 0.06);
+  --shadow-raised: 0 4px 12px rgb(28 25 23 / 0.08), 0 1px 3px rgb(28 25 23 / 0.06);
+  --shadow-overlay: 0 12px 32px rgb(28 25 23 / 0.14);
+
+  /* Layout */
+  --sidebar-width: 15rem;
+  --cart-width: 21rem;
+  --header-height: 4rem;
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration-normal: 200ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}

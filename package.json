@@ -1,0 +1,23 @@
+{
+  "name": "smartcart-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SmartCart AI 2.0 - AI-powered cashierless smart shopping system",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:customer": "npm run dev --workspace apps/customer-app",
+    "build:customer": "npm run build --workspace apps/customer-app",
+    "typecheck:customer": "npm run typecheck --workspace apps/customer-app",
+    "dev:admin": "npm run dev --workspace apps/admin-dashboard",
+    "dev:editor": "npm run dev --workspace apps/store-editor"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "rollup": "npm:@rollup/wasm-node@4.71.1"
+  }
+}

@@ -1,0 +1,73 @@
+# Architecture
+
+## System overview
+
+SmartCart AI 2.0 is a cashierless supermarket shopping platform. Customers
+shop with a smart trolley: products are identified by barcode scan or AI
+camera recognition, the cart updates live, checkout is digital, and a secure
+expiring QR pass authorizes exit after verification.
+
+```
+┌────────────────────┐   ┌────────────────────┐   ┌────────────────────┐
+│  customer-app      │   │  admin-dashboard   │   │  store-editor      │
+│  (React/Vite)      │   │  (React/Vite)      │   │  (React/Vite + 3D) │
+└─────────┬──────────┘   └─────────┬──────────┘   └─────────┬──────────┘
+          │  REST + WebSocket      │  REST                  │  REST
+          ▼                        ▼                        ▼
+┌──────────────────────────────────────────────────────────────────┐
+│  services/backend — Spring Boot 3 modular monolith              │
+│  (sessions, catalog, cart, orders, payments, QR, admin, layout)  │
+└───────────┬──────────────────────────────────┬───────────────────┘
+            │                                  │
+            ▼                                  ▼
+   ┌─────────────────┐              ┌──────────────────────┐
+   │  PostgreSQL     │              │  services/ai-service │
+   │  + Flyway       │              │  FastAPI (CV/rec.)   │
+   └─────────────────┘              └──────────────────────┘
+```
+
+## Monorepo
+
+npm workspaces. Shared code lives in `packages/`:
+
+| Package            | Purpose                                                        |
+|--------------------|----------------------------------------------------------------|
+| `@smartcart/design-system` | Design tokens (CSS vars) + Tailwind preset. Single source of truth for the hybrid Apple-minimal × premium-retail look. |
+| `@smartcart/types` | Shared domain types and API contracts consumed by all apps and (mirrored in) the backend DTOs. |
+| `@smartcart/ui`    | shadcn-style React primitives built on the design tokens.     |
+| `@smartcart/api-client` | Typed fetch client for the backend (introduced in Phase 02). |
+
+Workspace packages export TypeScript source directly; Vite transpiles it.
+This keeps a single source of truth without a package build step.
+
+## Key decisions (Phase 01)
+
+- **npm workspaces** over pnpm/Turborepo: simplest tooling on Windows with
+  zero extra binaries; can be revisited if build orchestration is needed.
+- **Tailwind CSS v3 + hand-rolled shadcn-style components** in
+  `@smartcart/ui` rather than adding Radix dependencies: the design is
+  token-driven and the component surface is small; Radix can be introduced
+  per-component later if accessibility requirements demand it.
+- **CSS-variable design tokens** (`packages/design-system/tokens.css`)
+  mapped through a Tailwind preset: one token source serves light/dark
+  themes (admin dark mode, Phase 03) and future brand changes.
+- **Zustand + TanStack Query** installed now as the mandated state/data
+  stack; only UI-scoped state exists in Phase 01. Cart/session business
+  logic arrives in Phase 02.
+- **Customer app is light-theme only** for now; dark theme is an admin
+  requirement (Phase 03). Token structure already supports `.dark` vars.
+- **Rollup → `@rollup/wasm-node` alias** (root `devDependencies`): this
+  Windows machine enforces an Application Control policy that blocks
+  Rollup's native `.node` binary (`ERR_DLOPEN_FAILED`). The WASM build is
+  API-identical and slightly slower at build time only; dev is unaffected.
+  Revisit if the policy is relaxed or we move builds to CI/Linux.
+
+## Phase 01 scope boundaries
+
+Implemented now: design tokens, Tailwind preset, shared types contracts,
+UI primitives, customer app shell (responsive sidebar/bottom-nav layout,
+persistent cart panel, routed pages).
+
+Deliberately NOT implemented (later phases): cart state logic, product
+catalog data, scanning, 3D map, checkout/payment, backend, AI service.
+Placeholder pages are honest empty states, not fake functionality.

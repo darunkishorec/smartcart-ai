@@ -1,0 +1,23 @@
+{
+  "name": "@smartcart/ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared SmartCart AI UI primitives (shadcn-style, token-driven)",
+  "exports": {
+    ".": "./src/index.ts",
+    "./utils": "./src/utils.ts"
+  },
+  "peerDependencies": {
+    "react": "^18.3.0 || ^19.0.0",
+    "react-dom": "^18.3.0 || ^19.0.0"
+  },
+  "dependencies": {
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "tailwind-merge": "^2.6.0"
+  },
+  "files": [
+    "src"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "@smartcart/design-system",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "SmartCart AI design tokens and Tailwind preset",
+  "exports": {
+    "./tokens.css": "./tokens.css",
+    "./tailwind.preset.cjs": "./tailwind.preset.cjs"
+  },
+  "files": [
+    "tokens.css",
+    "tailwind.preset.cjs"
+  ]
+}

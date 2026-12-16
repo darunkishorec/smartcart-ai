@@ -1,0 +1,13 @@
+{
+  "name": "@smartcart/types",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared domain types and API contracts for SmartCart AI",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src"
+  ]
+}
