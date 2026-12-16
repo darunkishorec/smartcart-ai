@@ -1,13 +1,9 @@
 import type { Category, Product } from '@smartcart/types';
 
 /**
- * MOCK CATALOG — Phase 02.
- *
- * Simulated supermarket data used until the Spring Boot backend lands in
- * Phase 05. Prices are in minor units (paise). Barcodes are realistic
- * EAN-13-shaped identifiers so the scanner flow is exercised end-to-end.
- * Product images are intentionally absent — UI renders a category-tinted
- * placeholder until real assets exist.
+ * MOCK CATALOG — shared fixture until the Spring Boot backend (Phase 05).
+ * Used by customer-app and admin-dashboard so both stay consistent.
+ * Prices are in minor units (paise); barcodes are EAN-13-shaped.
  */
 
 export const MOCK_STORE_ID = 'store-freshmart-001';
@@ -36,7 +32,7 @@ export const MOCK_PRODUCTS: Product[] = [
   { id: 'p-007', sku: 'BAK-001', name: 'Whole Wheat Bread', brand: 'Modern', categoryId: 'bakery', priceMinor: 4500, currency: 'INR', barcode: '8901001200019', inStock: true, stockCount: 18, tags: ['vegetarian', 'whole-grain'], nutrition: { calories: 265, proteinG: 13, carbsG: 49, fatG: 3.2, sugarG: 6, fiberG: 7 } },
   { id: 'p-008', sku: 'BAK-002', name: 'Butter Croissant', categoryId: 'bakery', priceMinor: 5500, currency: 'INR', barcode: '8901001200026', inStock: true, stockCount: 12, tags: ['vegetarian'], nutrition: { calories: 406, proteinG: 8.2, carbsG: 45, fatG: 21, sugarG: 11 } },
   { id: 'p-009', sku: 'BAK-003', name: 'Blueberry Muffin', categoryId: 'bakery', priceMinor: 6200, currency: 'INR', barcode: '8901001200033', inStock: true, stockCount: 10, tags: ['vegetarian'], nutrition: { calories: 439, proteinG: 7, carbsG: 57, fatG: 21, sugarG: 29 } },
-  { id: 'p-010', sku: 'BAK-004', name: 'Sourdough Loaf', brand: 'The Baker\'s Dozen', categoryId: 'bakery', priceMinor: 32000, currency: 'INR', barcode: '8901001200040', inStock: true, stockCount: 6, tags: ['vegetarian', 'whole-grain', 'premium'], nutrition: { calories: 2100, proteinG: 70, carbsG: 400, fatG: 14, sugarG: 20, fiberG: 24 } },
+  { id: 'p-010', sku: 'BAK-004', name: 'Sourdough Loaf', brand: "The Baker's Dozen", categoryId: 'bakery', priceMinor: 32000, currency: 'INR', barcode: '8901001200040', inStock: true, stockCount: 6, tags: ['vegetarian', 'whole-grain', 'premium'], nutrition: { calories: 2100, proteinG: 70, carbsG: 400, fatG: 14, sugarG: 20, fiberG: 24 } },
 
   // Fresh Produce ----------------------------------------------------------
   { id: 'p-011', sku: 'PRO-001', name: 'Shine Muscat Grapes 500g', brand: 'Zespri', categoryId: 'produce', priceMinor: 24900, currency: 'INR', barcode: '8901001300012', inStock: true, stockCount: 8, tags: ['premium', 'vitamins'] },
@@ -53,7 +49,7 @@ export const MOCK_PRODUCTS: Product[] = [
   { id: 'p-020', sku: 'BEV-005', name: 'Masala Chai Latte 200ml', brand: 'Tata Tea', categoryId: 'beverages', priceMinor: 4500, currency: 'INR', barcode: '8901001400054', inStock: false, stockCount: 0, tags: ['budget'] },
 
   // Snacks -----------------------------------------------------------------
-  { id: 'p-021', sku: 'SNK-001', name: 'Classic Potato Chips 150g', brand: 'Lay\'s', categoryId: 'snacks', priceMinor: 4000, currency: 'INR', barcode: '8901001500010', inStock: true, stockCount: 40, tags: ['vegetarian'], nutrition: { calories: 800, proteinG: 8, carbsG: 72, fatG: 48, sugarG: 4, fiberG: 4 } },
+  { id: 'p-021', sku: 'SNK-001', name: "Classic Potato Chips 150g", brand: "Lay's", categoryId: 'snacks', priceMinor: 4000, currency: 'INR', barcode: '8901001500010', inStock: true, stockCount: 40, tags: ['vegetarian'], nutrition: { calories: 800, proteinG: 8, carbsG: 72, fatG: 48, sugarG: 4, fiberG: 4 } },
   { id: 'p-022', sku: 'SNK-002', name: 'Milk Chocolate Bar 50g', brand: 'Cadbury Dairy Milk', categoryId: 'snacks', priceMinor: 4500, currency: 'INR', barcode: '8901001500027', inStock: true, stockCount: 55, tags: ['vegetarian', 'indulgent'], nutrition: { calories: 270, proteinG: 4, carbsG: 30, fatG: 15, sugarG: 26 } },
   { id: 'p-023', sku: 'SNK-003', name: 'Roasted Almonds 200g', brand: 'Happilo', categoryId: 'snacks', priceMinor: 52000, currency: 'INR', barcode: '8901001500034', inStock: true, stockCount: 12, tags: ['high-protein', 'healthy-fats', 'vegan', 'premium'], nutrition: { calories: 1160, proteinG: 42, carbsG: 22, fatG: 100, sugarG: 4, fiberG: 12 } },
   { id: 'p-024', sku: 'SNK-004', name: 'Digestive Biscuits 300g', brand: 'Parle', categoryId: 'snacks', priceMinor: 3000, currency: 'INR', barcode: '8901001500041', inStock: true, stockCount: 34, tags: ['vegetarian', 'budget'], nutrition: { calories: 1550, proteinG: 20, carbsG: 230, fatG: 55, sugarG: 80 } },

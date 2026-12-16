@@ -1,5 +1,5 @@
 import type { Category, Product } from '@smartcart/types';
-import { MOCK_CATEGORIES, MOCK_PRODUCTS } from '../data/catalog';
+import { MOCK_CATEGORIES, MOCK_PRODUCTS } from '@smartcart/mock-data/catalog';
 
 /**
  * Catalog service — Phase 02 mock implementation.

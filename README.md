@@ -31,10 +31,12 @@ Requirements: Node.js >= 20, npm >= 10.
 
 ```bash
 npm install
-npm run dev:customer
+npm run dev:customer   # customer app → http://localhost:5173
+npm run dev:admin      # admin dashboard → http://localhost:5174
 ```
 
-Then open http://localhost:5173.
+Admin demo login: `admin@smartcart.demo` / `demo1234` (see the login
+page for all demo roles).
 
 Other scripts:
 

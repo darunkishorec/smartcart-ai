@@ -1,0 +1,18 @@
+{
+  "name": "@smartcart/mock-data",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared mock fixtures for SmartCart AI apps (pre-backend)",
+  "exports": {
+    ".": "./src/index.ts",
+    "./catalog": "./src/catalog.ts",
+    "./admin": "./src/admin.ts"
+  },
+  "dependencies": {
+    "@smartcart/types": "*"
+  },
+  "files": [
+    "src"
+  ]
+}

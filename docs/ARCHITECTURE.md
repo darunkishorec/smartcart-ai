@@ -73,10 +73,10 @@ catalog data, scanning, 3D map, checkout/payment, backend, AI service.
 
 ## Phase 02 additions
 
-- **`src/services/catalog.service.ts`** — async service layer over mock
-  data (`src/data/catalog.ts`). This is the single seam where Phase 05
-  swaps mock calls for `@smartcart/api-client` endpoints; UI never
-  imports mock data directly.
+- **`src/services/catalog.service.ts`** — async service layer over the
+  shared `@smartcart/mock-data` fixtures. This is the single seam where
+  Phase 05 swaps mock calls for `@smartcart/api-client` endpoints; UI
+  never imports fixtures directly.
 - **Zustand + persist**: `session.store` (trolley activation),
   `cart.store` (merge-by-product lines, stock-clamped), `toast.store`.
   Session/cart persist to localStorage so refresh doesn't lose state.
@@ -84,3 +84,17 @@ catalog data, scanning, 3D map, checkout/payment, backend, AI service.
   `/scan`, lazy-loaded (461 kB chunk only fetched on that route).
 - Cart lines store `{productId, quantity, unitPriceMinor}` snapshots;
   prices are re-validated server-side at checkout (Phase 06 rule).
+
+## Phase 03 additions
+
+- **`@smartcart/mock-data`** — shared fixture package (catalog + admin
+  fixtures) consumed by both apps until the backend exists.
+- **`apps/admin-dashboard`** — second Vite workspace on port 5174,
+  reusing `@smartcart/ui`, design-system preset and `darkMode: 'class'`.
+- **Dark theme** — `.dark` token overrides in `tokens.css`; admin theme
+  store persists to localStorage with a pre-paint script in index.html.
+- **`Dialog` primitive** added to `@smartcart/ui` (framer-motion, no
+  Radix) for admin forms/details.
+- Admin mutations (product edits, stock, categories, trolleys, layouts)
+  live in `admin.data.store` (zustand, seeded from fixtures) — the seam
+  where Phase 05 replaces them with API calls + query invalidation.

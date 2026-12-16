@@ -4,7 +4,7 @@
 |-------|----------------------------------------------|-------------|
 | 01    | Frontend design system + customer UI foundation | ✅ Complete |
 | 02    | Customer shopping functionality              | ✅ Complete |
-| 03    | Admin dashboard                              | Not started |
+| 03    | Admin dashboard                              | ✅ Complete |
 | 04    | 3D supermarket editor + navigation           | Not started |
 | 05    | Spring Boot backend + PostgreSQL             | Not started |
 | 06    | Cashierless checkout, payment, QR verification | Not started |
@@ -23,7 +23,28 @@ persistent cart panel (empty state), routed placeholder pages.
 name, session status dot — static UI placeholders only. No cart data, no
 backend calls.
 
-**Next command:** `START PHASE 03`
+**Next command:** `START PHASE 04`
+
+## Phase 03 summary
+
+**Real:** simulated admin auth (3 roles, persisted session), grouped
+sidebar navigation, dashboard analytics (stat cards, SVG revenue chart,
+category mix, recent orders), full product/category/inventory management
+with dialogs and stock adjustment, order management with detail view,
+customer directory, trolley fleet management, store layout browser with
+SVG floor-plan preview + publish toggle, QR exit verification console
+implementing the real validation rules (token/expiry/single-use/payment)
+against mock passes, AI insights page, settings with working light/dark
+theme persistence.
+
+**Simulated:** all backend data via `@smartcart/mock-data` fixtures and
+`admin.service.ts`; auth credentials (`demo1234`); inventory mutations
+are in-memory (zustand); verification log is session-local. Dark theme
+tokens added to the shared design system (`.dark` scope).
+
+**Structural change:** catalog fixtures moved to new
+`@smartcart/mock-data` workspace package, shared by customer-app and
+admin-dashboard.
 
 ## Phase 02 summary
 

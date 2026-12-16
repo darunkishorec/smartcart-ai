@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { ShoppingSession } from '@smartcart/types';
-import { MOCK_STORE_ID } from '../data/catalog';
+import { MOCK_STORE_ID } from '@smartcart/mock-data/catalog';
 
 interface SessionState {
   session: ShoppingSession | null;

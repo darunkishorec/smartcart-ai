@@ -12,6 +12,7 @@
   "dependencies": {
     "@fontsource-variable/inter": "^5.2.5",
     "@smartcart/design-system": "*",
+    "@smartcart/mock-data": "*",
     "@smartcart/ui": "*",
     "@tanstack/react-query": "^5.90.0",
     "@zxing/browser": "^0.2.1",

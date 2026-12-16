@@ -183,3 +183,59 @@ export interface ExitVerificationResult {
   orderNumber?: string;
   totalMinor?: number;
 }
+
+// ---------------------------------------------------------------------------
+// Admin domain (Phase 03)
+// ---------------------------------------------------------------------------
+
+export type AdminRole = 'super_admin' | 'store_manager' | 'staff' | 'viewer';
+
+export interface AdminUser {
+  id: string;
+  name: string;
+  email: string;
+  role: AdminRole;
+  storeId: string;
+  lastLoginAt?: string;
+}
+
+export interface StoreCustomer {
+  id: string;
+  name: string;
+  /** Loyalty/member identifier, if enrolled. */
+  memberId?: string;
+  visits: number;
+  totalSpentMinor: number;
+  currency: string;
+  lastVisitAt: string;
+}
+
+export type TrolleyStatus = 'active' | 'idle' | 'charging' | 'maintenance';
+
+export interface Trolley {
+  id: string;
+  storeId: string;
+  label: string;
+  status: TrolleyStatus;
+  /** Current shopping session, if any. */
+  sessionId?: string;
+  trolleyIdCode: string; // e.g. "A-102" shown to customers
+  batteryPct?: number;
+  lastSeenAt: string;
+}
+
+export interface InventoryItem {
+  productId: string;
+  /** Sellable units on shelf. */
+  onHand: number;
+  /** Units reserved by in-progress sessions/carts. */
+  reserved: number;
+  /** Reorder threshold — below triggers restock alert. */
+  reorderLevel: number;
+}
+
+export interface DailyRevenuePoint {
+  date: string; // ISO date
+  revenueMinor: number;
+  orders: number;
+}

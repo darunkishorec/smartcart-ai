@@ -58,3 +58,40 @@
   --duration-normal: 200ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 }
+
+/*
+ * Dark theme — used by the admin dashboard (Phase 03+).
+ * Activated by toggling `.dark` on <html>; persisted by the app.
+ * Same semantic tokens, so components need no theme-specific classes.
+ */
+.dark {
+  --color-primary: #10b981;
+  --color-primary-hover: #34d399;
+  --color-primary-soft: #064e3b;
+  --color-primary-foreground: #052e22;
+
+  --color-background: #0c0a09;
+  --color-surface: #1c1917;
+  --color-surface-raised: #292524;
+
+  --color-foreground: #fafaf9;
+  --color-muted: #a8a29e;
+  --color-subtle: #78716c;
+
+  --color-border: #292524;
+  --color-border-strong: #44403c;
+  --color-fill: #292524;
+
+  --color-success: #22c55e;
+  --color-success-soft: #052e16;
+  --color-warning: #f59e0b;
+  --color-warning-soft: #451a03;
+  --color-danger: #ef4444;
+  --color-danger-soft: #450a0a;
+  --color-info: #38bdf8;
+  --color-info-soft: #082f49;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 1px 3px rgb(0 0 0 / 0.4);
+  --shadow-raised: 0 4px 12px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.4);
+  --shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.55);
+}
