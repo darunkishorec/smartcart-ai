@@ -55,7 +55,7 @@ export interface Product {
 // Shopping session & cart (Phase 02)
 // ---------------------------------------------------------------------------
 
-export type SessionStatus = 'idle' | 'active' | 'checkout' | 'completed' | 'expired';
+export type SessionStatus = 'idle' | 'active' | 'checkout' | 'completed' | 'cancelled' | 'expired';
 
 export interface ShoppingSession {
   id: string;
@@ -67,10 +67,19 @@ export interface ShoppingSession {
 }
 
 export interface CartItem {
+  /** Server-side cart item UUID (present once synced with the backend). */
+  id?: string;
   productId: string;
   quantity: number;
   /** Price snapshot at add-time; server re-validates at checkout. */
   unitPriceMinor: number;
+  /** Display fields mirrored from the backend cart response. */
+  productName?: string;
+  sku?: string;
+  barcode?: string;
+  imageUrl?: string;
+  categoryId?: string;
+  categoryName?: string;
 }
 
 export interface CartSummary {
@@ -210,7 +219,7 @@ export interface StoreCustomer {
   lastVisitAt: string;
 }
 
-export type TrolleyStatus = 'active' | 'idle' | 'charging' | 'maintenance';
+export type TrolleyStatus = 'active' | 'idle' | 'charging' | 'maintenance' | 'offline';
 
 export interface Trolley {
   id: string;

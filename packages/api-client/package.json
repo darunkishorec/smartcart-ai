@@ -1,0 +1,16 @@
+{
+  "name": "@smartcart/api-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Centralized SmartCart AI API client — typed DTOs, auth token handling, envelope unwrap",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@smartcart/types": "*"
+  },
+  "files": [
+    "src"
+  ]
+}

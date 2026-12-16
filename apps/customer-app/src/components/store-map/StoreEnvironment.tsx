@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
-import { Html, Line } from '@react-three/drei';
+import { memo, useMemo } from 'react';
+import { Line } from '@react-three/drei';
+import { GatedHtml } from './GatedHtml';
 import type { StoreLayout } from '@smartcart/types';
 import {
   SHELF_DEPTH,
@@ -22,7 +23,7 @@ interface Props {
   onSectionClick: (aisleId: string) => void;
 }
 
-export function StoreEnvironment({ layout, onSectionClick }: Props) {
+export const StoreEnvironment = memo(function StoreEnvironment({ layout, onSectionClick }: Props) {
   const { width, depth } = layout.dimensions;
 
   return (
@@ -81,8 +82,9 @@ export function StoreEnvironment({ layout, onSectionClick }: Props) {
               <planeGeometry args={[horizontal ? a.length : 7, horizontal ? 7 : a.length]} />
               <meshBasicMaterial transparent opacity={0} depthWrite={false} />
             </mesh>
-            {/* floating section label */}
-            <Html
+            {/* floating section label — distance-gated to save DOM work */}
+            <GatedHtml
+              anchor={[mid.x, 0.4, mid.y]}
               position={[mid.x, 0.4, mid.y]}
               center
               distanceFactor={42}
@@ -95,7 +97,7 @@ export function StoreEnvironment({ layout, onSectionClick }: Props) {
                   {shelfCount} shelves · {productCount} items
                 </span>
               </div>
-            </Html>
+            </GatedHtml>
           </group>
         );
       })}
@@ -123,7 +125,7 @@ export function StoreEnvironment({ layout, onSectionClick }: Props) {
       <Plants layout={layout} />
     </group>
   );
-}
+});
 
 function PerimeterWalls({ width, depth }: { width: number; depth: number }) {
   const h = 1.4;
@@ -227,11 +229,17 @@ function CheckoutCounters({ layout }: { layout: StoreLayout }) {
           </mesh>
         </group>
       ))}
-      <Html position={[poi.position.x, 2.6, poi.position.y]} center distanceFactor={40} style={{ pointerEvents: 'none' }}>
+      <GatedHtml
+        anchor={[poi.position.x, 2.6, poi.position.y]}
+        position={[poi.position.x, 2.6, poi.position.y]}
+        center
+        distanceFactor={40}
+        style={{ pointerEvents: 'none' }}
+      >
         <div className="rounded-full bg-blue-600 px-3 py-1 text-[10px] font-bold text-white shadow">
           SELF CHECKOUT
         </div>
-      </Html>
+      </GatedHtml>
     </group>
   );
 }
@@ -257,9 +265,15 @@ function EntranceGate({ layout }: { layout: StoreLayout }) {
         <planeGeometry args={[7, 2.4]} />
         <meshStandardMaterial color="#dbeafe" roughness={1} />
       </mesh>
-      <Html position={[0, 3.9, 0]} center distanceFactor={40} style={{ pointerEvents: 'none' }}>
+      <GatedHtml
+        anchor={[x, 3.9, y]}
+        position={[0, 3.9, 0]}
+        center
+        distanceFactor={40}
+        style={{ pointerEvents: 'none' }}
+      >
         <div className="rounded-full bg-blue-600 px-3 py-1 text-[10px] font-bold text-white shadow">ENTRANCE</div>
-      </Html>
+      </GatedHtml>
     </group>
   );
 }
@@ -280,9 +294,15 @@ function ExitGates({ layout }: { layout: StoreLayout }) {
         <boxGeometry args={[0.6, 0.3, 6]} />
         <meshStandardMaterial color="#f59e0b" roughness={0.4} />
       </mesh>
-      <Html position={[0, 4, 0]} center distanceFactor={40} style={{ pointerEvents: 'none' }}>
+      <GatedHtml
+        anchor={[x, 4, y]}
+        position={[0, 4, 0]}
+        center
+        distanceFactor={40}
+        style={{ pointerEvents: 'none' }}
+      >
         <div className="rounded-full bg-amber-500 px-3 py-1 text-[10px] font-bold text-white shadow">EXIT</div>
-      </Html>
+      </GatedHtml>
     </group>
   );
 }

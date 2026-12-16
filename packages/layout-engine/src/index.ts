@@ -100,7 +100,58 @@ interface AStarNode {
   y: number;
   g: number;
   f: number;
+  /** Heuristic value, kept for heap tie-breaking (prefer deeper nodes). */
+  h: number;
   parent?: AStarNode;
+}
+
+/** Binary min-heap ordered by `f` (then `h` for fewer expansions). */
+class MinHeap {
+  private items: AStarNode[] = [];
+
+  get size() {
+    return this.items.length;
+  }
+
+  push(node: AStarNode) {
+    const items = this.items;
+    items.push(node);
+    let i = items.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (this.less(items[i], items[p])) {
+        [items[i], items[p]] = [items[p], items[i]];
+        i = p;
+      } else break;
+    }
+  }
+
+  pop(): AStarNode | undefined {
+    const items = this.items;
+    const top = items[0];
+    const last = items.pop();
+    if (items.length > 0 && last) {
+      items[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = i * 2 + 1;
+        const r = l + 1;
+        let m = i;
+        if (l < items.length && this.less(items[l], items[m])) m = l;
+        if (r < items.length && this.less(items[r], items[m])) m = r;
+        if (m === i) break;
+        [items[i], items[m]] = [items[m], items[i]];
+        i = m;
+      }
+    }
+    return top;
+  }
+
+  private less(a: AStarNode, b: AStarNode) {
+    // Lowest f first; break ties toward the deeper node (higher g) to
+    // reduce expansions. Deterministic for a given start/goal.
+    return a.f < b.f || (a.f === b.f && a.g > b.g);
+  }
 }
 
 /** A* on the walkable grid; returns world-space waypoints or null. */
@@ -111,12 +162,16 @@ export function findPath(grid: LayoutGrid, from: Vec2, to: Vec2): Vec2[] | null 
   const idx = (x: number, y: number) => y * cols + x;
   const h = (x: number, y: number) => Math.abs(x - goal.x) + Math.abs(y - goal.y);
 
-  const open = new Map<string, AStarNode>();
+  const open = new MinHeap();
   const closed = new Set<string>();
+  /** Best known g per cell — lets the heap hold stale entries safely. */
+  const gScore = new Map<string, number>();
   const key = (x: number, y: number) => `${x},${y}`;
 
-  const startNode: AStarNode = { x: start.x, y: start.y, g: 0, f: h(start.x, start.y) };
-  open.set(key(start.x, start.y), startNode);
+  const startH = h(start.x, start.y);
+  const startNode: AStarNode = { x: start.x, y: start.y, g: 0, f: startH, h: startH };
+  open.push(startNode);
+  gScore.set(key(start.x, start.y), 0);
 
   const dirs = [
     [1, 0], [-1, 0], [0, 1], [0, -1],
@@ -127,15 +182,13 @@ export function findPath(grid: LayoutGrid, from: Vec2, to: Vec2): Vec2[] | null 
   const maxIter = cols * rows * 4;
 
   while (open.size > 0 && iterations++ < maxIter) {
-    // Pop lowest f (small grids — linear scan is fine and allocation-free).
-    let bestKey = '';
-    let bestF = Infinity;
-    for (const [k, n] of open) {
-      if (n.f < bestF) { bestF = n.f; bestKey = k; }
-    }
-    const current = open.get(bestKey)!;
-    open.delete(bestKey);
-    closed.add(bestKey);
+    const current = open.pop()!;
+    const currentKey = key(current.x, current.y);
+    if (closed.has(currentKey)) continue;
+    // Skip stale heap entries superseded by a cheaper route to this cell.
+    const bestG = gScore.get(currentKey);
+    if (bestG !== undefined && current.g > bestG) continue;
+    closed.add(currentKey);
 
     if (current.x === goal.x && current.y === goal.y) {
       // Reconstruct cell path by walking parent links.
@@ -165,11 +218,13 @@ export function findPath(grid: LayoutGrid, from: Vec2, to: Vec2): Vec2[] | null 
       const g = current.g + cost;
       const k = key(nx, ny);
       if (closed.has(k)) continue;
-      const node = open.get(k);
-      if (node && node.g <= g) continue;
+      const nextG = gScore.get(k);
+      if (nextG !== undefined && nextG <= g) continue;
+      gScore.set(k, g);
 
-      const next: AStarNode = { x: nx, y: ny, g, f: g + h(nx, ny), parent: current };
-      open.set(k, next);
+      const hh = h(nx, ny);
+      const next: AStarNode = { x: nx, y: ny, g, f: g + hh, h: hh, parent: current };
+      open.push(next);
     }
   }
 

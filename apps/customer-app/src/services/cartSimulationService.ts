@@ -1,5 +1,5 @@
 import type { StoreLayout, Vec2 } from '@smartcart/types';
-import { buildGrid, findPath, type LayoutGrid } from '@smartcart/layout-engine';
+import { buildGrid, findPath, worldToCell, type LayoutGrid } from '@smartcart/layout-engine';
 import { DEMO_LAYOUT } from '../data/storeMapLayout';
 import { randomItinerary, rng, stopAnchor, type RouteStop } from '../data/cartRoutes';
 import type {
@@ -107,6 +107,12 @@ class CartSimulation {
   private seq = 0;
   private rand = rng(20260214);
   private finishedDurations: number[] = [];
+  /**
+   * A* path cache keyed by start/goal grid cells. The layout (and therefore
+   * the grid) is fixed for the lifetime of this service, so entries never
+   * go stale — no invalidation needed. Capped to bound memory.
+   */
+  private pathCache = new Map<string, Vec2[] | null>();
   paused = false;
 
   constructor() {
@@ -259,13 +265,25 @@ class CartSimulation {
     for (const stop of cart.itinerary) {
       const anchor = stopAnchor(this.layout, stop);
       if (!anchor) continue;
-      const path = findPath(this.grid, from, anchor);
+      const path = this.findPathCached(from, anchor);
       if (path && path.length > 1) {
         pts.push(...path.slice(1));
         from = anchor;
       }
     }
     return pts;
+  }
+
+  /** Cached A* — many carts share the same anchors, so most lookups hit. */
+  private findPathCached(from: Vec2, to: Vec2): Vec2[] | null {
+    const a = worldToCell(this.grid, from);
+    const b = worldToCell(this.grid, to);
+    const k = `${a.x},${a.y}>${b.x},${b.y}`;
+    if (!this.pathCache.has(k)) {
+      if (this.pathCache.size >= 512) this.pathCache.clear();
+      this.pathCache.set(k, findPath(this.grid, from, to));
+    }
+    return this.pathCache.get(k) ?? null;
   }
 
   private finishCart(cart: SimCart) {
@@ -286,7 +304,7 @@ class CartSimulation {
       const stop = cart.itinerary[cart.targetIdx];
       const anchor = stopAnchor(this.layout, stop);
       if (!anchor) { cart.targetIdx++; continue; }
-      const path = findPath(this.grid, cart.position, anchor);
+      const path = this.findPathCached(cart.position, anchor);
       if (!path || path.length < 2) { cart.targetIdx++; continue; }
 
       const legLengths: number[] = [];
@@ -415,9 +433,20 @@ class CartSimulation {
     // Moving along leg.
     const leg = cart.leg;
     if (!leg) { this.planLeg(cart); return; }
+    if (cart.legTotal <= 1e-9 || !Number.isFinite(cart.legTotal)) {
+      // Degenerate leg — treat as arrived so the cart can't stall forever.
+      const last = leg[leg.length - 1];
+      cart.position = { ...last };
+      cart.leg = null;
+      this.arriveAtStop(cart);
+      return;
+    }
 
     let remaining = cart.speed * dtSec;
-    while (remaining > 0 && cart.leg) {
+    // Bounded iterations: each pass either consumes `remaining` or advances
+    // `legTraveled` to the next vertex, so len+slack is a safe cap.
+    let guard = cart.legLengths.length * 2 + 4;
+    while (remaining > 1e-9 && cart.leg && guard-- > 0) {
       const segIdx = this.segmentIndex(cart);
       if (segIdx >= cart.legLengths.length) break;
 
@@ -426,8 +455,16 @@ class CartSimulation {
       const segLen = cart.legLengths[segIdx];
       const segDone = cart.legTraveled - cart.legOffsets[segIdx];
       const segRemain = segLen - segDone;
-      const step = Math.min(remaining, segRemain);
 
+      if (segRemain <= 1e-9) {
+        // Already at/past this vertex (FP boundary hit) — skip to the next
+        // segment boundary without consuming travel distance.
+        cart.legTraveled = Math.min(cart.legOffsets[segIdx] + segLen, cart.legTotal);
+        if (cart.legTraveled >= cart.legTotal - 1e-9) break;
+        continue;
+      }
+
+      const step = Math.min(remaining, segRemain);
       const t = segLen > 0 ? (segDone + step) / segLen : 1;
       cart.position = {
         x: segStart.x + (segEnd.x - segStart.x) * t,
@@ -444,7 +481,7 @@ class CartSimulation {
         if (cart.trail.length > 26) cart.trail.shift();
       }
 
-      if (cart.legTraveled >= cart.legTotal - 1e-6) {
+      if (cart.legTraveled >= cart.legTotal - 1e-9) {
         // Snap to final waypoint.
         const last = leg[leg.length - 1];
         cart.position = { ...last };
@@ -453,12 +490,23 @@ class CartSimulation {
         return;
       }
     }
+
+    // Guard exhausted or loop broke early — if we've reached the end anyway,
+    // complete the leg so the cart can never stall mid-route.
+    if (cart.leg && cart.legTraveled >= cart.legTotal - 1e-9) {
+      const last = leg[leg.length - 1];
+      cart.position = { ...last };
+      cart.leg = null;
+      this.arriveAtStop(cart);
+    }
   }
 
   private segmentIndex(cart: SimCart): number {
-    // Find which segment the traveled distance falls into.
+    // Strict comparison: a boundary distance belongs to the *next* segment.
+    // (The old `+ 1e-6` epsilon re-selected the finished segment, producing
+    // segRemain <= 0 → step <= 0 → a non-terminating while loop.)
     for (let i = 0; i < cart.legLengths.length; i++) {
-      if (cart.legTraveled < cart.legOffsets[i] + cart.legLengths[i] + 1e-6) return i;
+      if (cart.legTraveled < cart.legOffsets[i] + cart.legLengths[i]) return i;
     }
     return cart.legLengths.length - 1;
   }

@@ -1,4 +1,4 @@
-import { Suspense, useMemo, useRef, useSyncExternalStore } from 'react';
+import { Suspense, useCallback, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
@@ -30,6 +30,12 @@ export function IsometricStore() {
   const selectedCartId = useStoreMapUi((s) => s.selectedCartId);
   const selectCart = useStoreMapUi((s) => s.selectCart);
   const followCam = useStoreMapUi((s) => s.followCam);
+  // Stable callback so the memoized StoreEnvironment doesn't re-render on
+  // every 4 Hz cart snapshot.
+  const handleSectionClick = useCallback(
+    (aisleId: string) => useStoreMapUi.getState().selectSection(aisleId),
+    [],
+  );
 
   const layout = cartSimulation.layout;
   const { width, depth } = layout.dimensions;
@@ -74,10 +80,7 @@ export function IsometricStore() {
       <hemisphereLight args={['#ffffff', '#dbe7f5', 0.5]} />
 
       <Suspense fallback={null}>
-        <StoreEnvironment
-          layout={layout}
-          onSectionClick={(aisleId) => useStoreMapUi.getState().selectSection(aisleId)}
-        />
+        <StoreEnvironment layout={layout} onSectionClick={handleSectionClick} />
         {visibleCarts.map((c) => (
           <SmartCartMarker key={c.id} cartId={c.id} snapshot={c} />
         ))}

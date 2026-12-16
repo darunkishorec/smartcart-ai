@@ -24,3 +24,8 @@ npm-debug.log*
 
 # Coverage / test artifacts
 coverage/
+
+# Maven / Java
+target/
+*.jar
+!.mvn/wrapper/*.jar
