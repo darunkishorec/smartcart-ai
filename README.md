@@ -33,6 +33,7 @@ Requirements: Node.js >= 20, npm >= 10.
 npm install
 npm run dev:customer   # customer app → http://localhost:5173
 npm run dev:admin      # admin dashboard → http://localhost:5174
+npm run dev:editor     # 3D store editor → http://localhost:5175
 ```
 
 Admin demo login: `admin@smartcart.demo` / `demo1234` (see the login
@@ -52,5 +53,6 @@ npm run typecheck:customer  # TypeScript check
 
 ## Status
 
-Phase 01 (frontend design system + customer UI foundation) — see
-docs/PHASES.md for the current phase and what is real vs. simulated.
+Phases 01–04 complete (design system, customer shopping, admin dashboard,
+3D store editor + navigation) — see docs/PHASES.md for the current phase
+and what is real vs. simulated.

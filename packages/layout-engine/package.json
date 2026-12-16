@@ -1,0 +1,16 @@
+{
+  "name": "@smartcart/layout-engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared store-layout math: walkable grid, A* pathfinding, shelf indexing",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@smartcart/types": "*"
+  },
+  "files": [
+    "src"
+  ]
+}

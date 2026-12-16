@@ -36,6 +36,8 @@ npm workspaces. Shared code lives in `packages/`:
 | `@smartcart/types` | Shared domain types and API contracts consumed by all apps and (mirrored in) the backend DTOs. |
 | `@smartcart/ui`    | shadcn-style React primitives built on the design tokens.     |
 | `@smartcart/api-client` | Typed fetch client for the backend (introduced in Phase 02). |
+| `@smartcart/mock-data` | Shared fixtures (catalog + admin) until the backend exists. |
+| `@smartcart/layout-engine` | Store-layout math: walkable grid, A* pathfinding, shelf↔product indexing. Shared verbatim by customer map and store editor. |
 
 Workspace packages export TypeScript source directly; Vite transpiles it.
 This keeps a single source of truth without a package build step.
@@ -98,3 +100,25 @@ catalog data, scanning, 3D map, checkout/payment, backend, AI service.
 - Admin mutations (product edits, stock, categories, trolleys, layouts)
   live in `admin.data.store` (zustand, seeded from fixtures) — the seam
   where Phase 05 replaces them with API calls + query invalidation.
+
+## Phase 04 additions
+
+- **`@smartcart/layout-engine`** — single source of truth for layout
+  geometry. `buildGrid` rasterizes aisles + perimeter into a 0.5 m
+  walkable grid; `findPath` runs A* (8-dir, corner-cut prevention,
+  waypoint simplification); `productShelfIndex`/`shelfPlacement` give
+  product→shelf and shelf→world mapping used identically by the customer
+  3D scene, the editor SVG canvas, and future backend route APIs.
+- **Customer `/map`** — R3F + drei scene (`StoreScene`) lazy-loaded so
+  Three.js (~240 kB gzip) is only fetched on the map route. World mapping:
+  layout `(x, y-meters)` → scene `(x, z)`. Simulated trolley position is
+  tap-to-move snapped via `nearestWalkable`; routes render as dashed
+  polylines; shelves highlight on product search.
+- **`apps/store-editor`** (port 5175) — 2D SVG editor (no Three.js needed
+  for editing; same `StoreLayout` contract). Zustand store with 50-step
+  undo/redo, drag transactions (`beginDrag`/`transientUpdate`/`endDrag`),
+  localStorage draft autosave, publish bumps `version`.
+- **Shared shelf convention** — a shelf "facing" a direction sits on the
+  opposite side of its aisle centerline (`SHELF_STANDOFF = 2.1 m`);
+  encoded once in `shelfPlacement` so editor, scene, and pathfinding
+  can never disagree.

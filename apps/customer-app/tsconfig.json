@@ -24,6 +24,7 @@
       "@smartcart/types": ["../../packages/types/src/index.ts"],
       "@smartcart/mock-data": ["../../packages/mock-data/src/index.ts"],
       "@smartcart/mock-data/*": ["../../packages/mock-data/src/*"],
+      "@smartcart/layout-engine": ["../../packages/layout-engine/src/index.ts"],
       "@smartcart/design-system/*": ["../../packages/design-system/*"]
     }
   },

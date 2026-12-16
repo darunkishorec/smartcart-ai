@@ -5,13 +5,38 @@
 | 01    | Frontend design system + customer UI foundation | ✅ Complete |
 | 02    | Customer shopping functionality              | ✅ Complete |
 | 03    | Admin dashboard                              | ✅ Complete |
-| 04    | 3D supermarket editor + navigation           | Not started |
+| 04    | 3D supermarket editor + navigation           | ✅ Complete |
 | 05    | Spring Boot backend + PostgreSQL             | Not started |
 | 06    | Cashierless checkout, payment, QR verification | Not started |
 | 07    | AI recommendations + computer vision         | Not started |
 | 08    | Full integration + real-time                 | Not started |
 | 09    | Testing, security, performance               | Not started |
 | 10    | Deployment + documentation                   | Not started |
+
+## Phase 04 summary
+
+**Real:** `@smartcart/layout-engine` package — walkable-grid rasterization
+of any `StoreLayout`, A* pathfinding (8-directional, no diagonal corner
+cutting, collinear simplification), world↔cell mapping, product↔shelf
+indexing, and shared shelf-geometry constants (`shelfPlacement`,
+`SHELF_LENGTH/DEPTH/HEIGHT/STANDOFF`). Customer `/map` page: interactive
+Three.js/R3F supermarket (lazy-loaded 890 kB chunk, only fetched on that
+route) with orbit/zoom, clickable shelves, POI beacons, simulated trolley
+marker, tap-floor trolley movement snapped to walkable cells, product
+search → destination shelf highlighting → highlighted A* route with
+distance, shelf inspector with quick-add-to-cart. Store editor app
+(`apps/store-editor`, port 5175): SVG floor-plan editor sharing the same
+coordinate system and engine — select/drag shelves along aisles, drag POIs,
+add shelves/POIs, aisle + POI + layout property editing, product↔shelf
+assignment with catalog search, undo/redo (50-step), localStorage draft
+autosave, save + publish (version bump).
+
+**Simulated:** trolley position (tap-to-move; no real indoor positioning
+hardware — per spec), layout persistence (localStorage + fixtures; Phase
+05 swaps to API), path preview in editor.
+
+**Not in scope (later phases):** backend layout API (Phase 05), animated
+trolley movement along routes, multi-layout management UI.
 
 ## Phase 01 summary
 
@@ -23,7 +48,7 @@ persistent cart panel (empty state), routed placeholder pages.
 name, session status dot — static UI placeholders only. No cart data, no
 backend calls.
 
-**Next command:** `START PHASE 04`
+**Next command:** `START PHASE 05`
 
 ## Phase 03 summary
 
