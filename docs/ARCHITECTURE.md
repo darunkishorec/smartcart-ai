@@ -122,3 +122,32 @@ catalog data, scanning, 3D map, checkout/payment, backend, AI service.
   opposite side of its aisle centerline (`SHELF_STANDOFF = 2.1 m`);
   encoded once in `shelfPlacement` so editor, scene, and pathfinding
   can never disagree.
+
+## Store Map live-tracking upgrade (post-Phase 04)
+
+The customer `/map` route was upgraded to a simulated smart-cart digital
+twin. Everything lives under `apps/customer-app/src/`:
+
+- `services/cartSimulationService.ts` — framework-free simulation engine.
+  Mutable `SimCart` objects tick on a 100 ms interval (dt-based, pausable),
+  route along A* legs between section/checkout/exit stops, dwell with
+  realistic activities, emit events, spawn/despawn carts. R3F markers read
+  positions per animation frame; a ~4 Hz snapshot feeds HUD components via
+  `useSyncExternalStore`. Swap seam for Phase 05+: replace tick/spawn
+  sources with REST + WS feeds; scene and HUD are unchanged.
+- `data/storeMapLayout.ts` — dedicated 64×44 m demo `StoreLayout` (9 shopping
+  sections + checkout lane, 18 shelves, entrance/checkout/exit POIs) plus
+  map-only demo products for personal-care/meat sections.
+- `data/cartRoutes.ts` — itineraries (3–5 random sections → checkout →
+  exit), seeded PRNG, stop→world-anchor resolution.
+- `components/store-map/` — `IsometricStore` (R3F scene: glass perimeter,
+  aisle corridors, shelved product blocks, checkout counters, gates,
+  plants, section labels), `SmartCartMarker` (trolley mesh, status ring,
+  movement trail, route highlight, HTML label/tooltip), HUD: `StoreMapStats`,
+  `CartDetailsPanel`, `CartTrackingTimeline` (+ activity feed),
+  `StoreMapControls` (zoom/reset/pause/carts-toggle/follow/filter/search),
+  `StoreSectionCard`, `cameraRig` bridge for DOM→canvas camera control.
+- `stores/storeMap.store.ts` — UI-only state (selection, filter, follow).
+- Status colors per spec: blue shopping, green moving, orange paused,
+  purple checkout, grey inactive; royal-blue `#2563EB` accent theme scoped
+  to this module only.
