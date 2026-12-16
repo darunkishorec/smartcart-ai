@@ -64,10 +64,23 @@ This keeps a single source of truth without a package build step.
 
 ## Phase 01 scope boundaries
 
-Implemented now: design tokens, Tailwind preset, shared types contracts,
-UI primitives, customer app shell (responsive sidebar/bottom-nav layout,
-persistent cart panel, routed pages).
+Implemented in Phase 01: design tokens, Tailwind preset, shared types
+contracts, UI primitives, customer app shell (responsive sidebar/
+bottom-nav layout, persistent cart panel, routed pages).
 
-Deliberately NOT implemented (later phases): cart state logic, product
+Deliberately NOT implemented in Phase 01: cart state logic, product
 catalog data, scanning, 3D map, checkout/payment, backend, AI service.
-Placeholder pages are honest empty states, not fake functionality.
+
+## Phase 02 additions
+
+- **`src/services/catalog.service.ts`** — async service layer over mock
+  data (`src/data/catalog.ts`). This is the single seam where Phase 05
+  swaps mock calls for `@smartcart/api-client` endpoints; UI never
+  imports mock data directly.
+- **Zustand + persist**: `session.store` (trolley activation),
+  `cart.store` (merge-by-product lines, stock-clamped), `toast.store`.
+  Session/cart persist to localStorage so refresh doesn't lose state.
+- **ZXing** (`@zxing/browser`) powers real camera barcode decoding on
+  `/scan`, lazy-loaded (461 kB chunk only fetched on that route).
+- Cart lines store `{productId, quantity, unitPriceMinor}` snapshots;
+  prices are re-validated server-side at checkout (Phase 06 rule).

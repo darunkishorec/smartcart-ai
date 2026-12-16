@@ -21,6 +21,9 @@ const MapPage = lazy(() =>
 const CheckoutPage = lazy(() =>
   import('./pages/CheckoutPage').then((m) => ({ default: m.CheckoutPage })),
 );
+const ProductPage = lazy(() =>
+  import('./pages/ProductPage').then((m) => ({ default: m.ProductPage })),
+);
 
 function PageFallback() {
   return (
@@ -89,6 +92,14 @@ export default function App() {
               element={
                 <Suspense fallback={<PageFallback />}>
                   <CheckoutPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="product/:id"
+              element={
+                <Suspense fallback={<PageFallback />}>
+                  <ProductPage />
                 </Suspense>
               }
             />

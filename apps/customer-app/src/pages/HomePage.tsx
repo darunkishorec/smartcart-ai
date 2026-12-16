@@ -1,9 +1,14 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowRight, LayoutGrid, Map, ScanLine, Sparkles } from 'lucide-react';
-import { Badge, Card } from '@smartcart/ui';
+import { Badge, Card, Skeleton } from '@smartcart/ui';
 import { NAV_ITEMS } from '../lib/nav';
 import { MOCK_TROLLEY, STORE_INFO } from '../lib/constants';
+import { useSessionStore } from '../stores/session.store';
+import { useCartStore } from '../stores/cart.store';
+import { useCategories, useProducts } from '../hooks/useCatalog';
+import { ProductCard } from '../components/ProductCard';
+import { categoryMeta } from '../lib/category-meta';
 
 const ACTION_ICONS = {
   '/shop': LayoutGrid,
@@ -21,7 +26,14 @@ const item = {
 };
 
 export function HomePage() {
+  const session = useSessionStore((s) => s.session);
+  const cartItems = useCartStore((s) => s.items);
+  const { data: products, isLoading } = useProducts();
+  const { data: categories } = useCategories();
+
   const actions = NAV_ITEMS.filter((n) => n.to !== '/');
+  const itemCount = cartItems.reduce((s, i) => s + i.quantity, 0);
+  const featured = products?.filter((p) => p.inStock).slice(0, 8) ?? [];
 
   return (
     <motion.div variants={container} initial="hidden" animate="show" className="space-y-8">
@@ -46,7 +58,7 @@ export function HomePage() {
             <div>
               <p className="text-sm font-semibold">Shopping session active</p>
               <p className="text-xs text-muted">
-                Trolley {MOCK_TROLLEY.id} · 0 items · Simulated session (Phase 02 wires real data)
+                Trolley {session?.trolleyId ?? MOCK_TROLLEY.id} · {itemCount} item{itemCount === 1 ? '' : 's'} in cart
               </p>
             </div>
           </div>
@@ -85,17 +97,58 @@ export function HomePage() {
         </div>
       </motion.section>
 
-      {/* Feature strip */}
+      {/* Categories */}
+      {categories && categories.length > 0 && (
+        <motion.section variants={item}>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">
+              Departments
+            </h2>
+            <Link to="/shop" className="text-xs font-medium text-primary hover:underline">
+              View all
+            </Link>
+          </div>
+          <div className="scrollbar-thin -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+            {categories.map((c) => {
+              const meta = categoryMeta(c.id);
+              const Icon = meta.icon;
+              return (
+                <Link
+                  key={c.id}
+                  to={`/shop?cat=${c.id}`}
+                  className="flex w-24 shrink-0 flex-col items-center gap-2 rounded-2xl border border-border bg-surface p-3 text-center transition-shadow hover:shadow-raised"
+                >
+                  <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${meta.bg}`}>
+                    <Icon className={`h-5 w-5 ${meta.fg}`} strokeWidth={1.7} />
+                  </div>
+                  <span className="text-[11px] font-medium leading-tight text-foreground">
+                    {c.name}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </motion.section>
+      )}
+
+      {/* Featured products */}
       <motion.section variants={item}>
-        <div className="flex flex-wrap gap-2">
-          {['Barcode scanning', 'AI product recognition', 'Live billing', '3D store navigation', 'Digital checkout', 'QR exit pass'].map(
-            (feature) => (
-              <Badge key={feature} variant="secondary" className="px-3 py-1.5 text-xs">
-                {feature}
-              </Badge>
-            ),
-          )}
-        </div>
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">
+          Popular right now
+        </h2>
+        {isLoading ? (
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="h-52" />
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            {featured.map((p, i) => (
+              <ProductCard key={p.id} product={p} index={i} />
+            ))}
+          </div>
+        )}
       </motion.section>
     </motion.div>
   );

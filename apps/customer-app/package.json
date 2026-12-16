@@ -14,6 +14,8 @@
     "@smartcart/design-system": "*",
     "@smartcart/ui": "*",
     "@tanstack/react-query": "^5.90.0",
+    "@zxing/browser": "^0.2.1",
+    "@zxing/library": "^0.23.0",
     "framer-motion": "^12.23.0",
     "lucide-react": "^1.93.0",
     "react": "^18.3.1",

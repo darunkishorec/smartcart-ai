@@ -3,7 +3,10 @@ import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 import { BottomNav } from './BottomNav';
 import { CartPanel } from './CartPanel';
+import { ToastViewport } from '../ToastViewport';
 import { useUiStore } from '../../stores/ui.store';
+import { useSessionStore } from '../../stores/session.store';
+import { ActivationPage } from '../../pages/ActivationPage';
 
 /**
  * Customer app shell.
@@ -16,6 +19,12 @@ import { useUiStore } from '../../stores/ui.store';
 export function AppShell() {
   const cartDrawerOpen = useUiStore((s) => s.cartDrawerOpen);
   const setCartDrawerOpen = useUiStore((s) => s.setCartDrawerOpen);
+  const session = useSessionStore((s) => s.session);
+
+  // Trolley activation gate — every shopping flow requires a session.
+  if (!session) {
+    return <ActivationPage />;
+  }
 
   return (
     <div className="flex h-dvh overflow-hidden bg-background">
@@ -50,6 +59,7 @@ export function AppShell() {
       )}
 
       <BottomNav />
+      <ToastViewport />
     </div>
   );
 }

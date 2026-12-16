@@ -3,7 +3,7 @@
 | Phase | Scope                                        | Status      |
 |-------|----------------------------------------------|-------------|
 | 01    | Frontend design system + customer UI foundation | ✅ Complete |
-| 02    | Customer shopping functionality              | Not started |
+| 02    | Customer shopping functionality              | ✅ Complete |
 | 03    | Admin dashboard                              | Not started |
 | 04    | 3D supermarket editor + navigation           | Not started |
 | 05    | Spring Boot backend + PostgreSQL             | Not started |
@@ -23,4 +23,21 @@ persistent cart panel (empty state), routed placeholder pages.
 name, session status dot — static UI placeholders only. No cart data, no
 backend calls.
 
-**Next command:** `START PHASE 02`
+**Next command:** `START PHASE 03`
+
+## Phase 02 summary
+
+**Real:** trolley activation gate (local session), product catalog with
+search + category filters, product detail page with nutrition panel,
+live persisted cart (merge-by-product, stock-clamped quantities,
+subtotals), ZXing camera barcode scanner with manual-entry fallback,
+toast feedback, checkout review page.
+
+**Simulated:** catalog data (`src/data/catalog.ts`, 40 products / 8
+categories), session activation handshake, stock counts. All reads go
+through `src/services/catalog.service.ts` — an async typed layer that
+Phase 05 replaces with real API calls without touching UI code.
+
+**Not in scope (later phases):** payment/order creation/QR pass
+(Phase 06), AI recognition & recommendations (Phase 07), 3D map
+(Phase 04), backend persistence (Phase 05).
