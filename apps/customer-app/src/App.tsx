@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MotionConfig } from 'framer-motion';
 import { Skeleton } from '@smartcart/ui';
 import { AppShell } from './components/layout/AppShell';
 
@@ -23,6 +24,9 @@ const CheckoutPage = lazy(() =>
 );
 const ProductPage = lazy(() =>
   import('./pages/ProductPage').then((m) => ({ default: m.ProductPage })),
+);
+const NavigatePage = lazy(() =>
+  import('./pages/NavigatePage').then((m) => ({ default: m.NavigatePage })),
 );
 
 function PageFallback() {
@@ -52,6 +56,7 @@ const queryClient = new QueryClient({
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
+      <MotionConfig reducedMotion="user">
       <BrowserRouter>
         <Routes>
           <Route element={<AppShell />}>
@@ -96,6 +101,14 @@ export default function App() {
               }
             />
             <Route
+              path="navigate"
+              element={
+                <Suspense fallback={<PageFallback />}>
+                  <NavigatePage />
+                </Suspense>
+              }
+            />
+            <Route
               path="product/:id"
               element={
                 <Suspense fallback={<PageFallback />}>
@@ -114,6 +127,7 @@ export default function App() {
           </Route>
         </Routes>
       </BrowserRouter>
+      </MotionConfig>
     </QueryClientProvider>
   );
 }

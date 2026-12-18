@@ -2,6 +2,7 @@ import {
   Home,
   LayoutGrid,
   Map,
+  Navigation,
   ScanLine,
   type LucideIcon,
 } from 'lucide-react';
@@ -38,5 +39,11 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Store Map',
     icon: Map,
     description: 'Find products on the 3D store map',
+  },
+  {
+    to: '/navigate',
+    label: 'Navigate',
+    icon: Navigation,
+    description: 'Guided trolley navigation to any product',
   },
 ];

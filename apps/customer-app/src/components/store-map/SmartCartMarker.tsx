@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { Html, Line, Trail } from '@react-three/drei';
 import * as THREE from 'three';
 import { cartSimulation, CART_STATUS_COLORS } from '../../services/cartSimulationService';
+import { TrolleyModel } from './TrolleyModel';
 import { useStoreMapUi } from '../../stores/storeMap.store';
 import type { CartSnapshot } from '../../types/storeMap';
 
@@ -121,40 +122,8 @@ export function SmartCartMarker({ cartId, snapshot }: Props) {
             </mesh>
           )}
 
-          {/* trolley body — faces local +Z */}
-          <mesh position={[0, 0.42, 0]} castShadow>
-            <boxGeometry args={[0.85, 0.5, 0.95]} />
-            <meshStandardMaterial color="#e2e8f0" roughness={0.5} metalness={0.15} />
-          </mesh>
-          <mesh position={[0, 0.42, 0.28]}>
-            <boxGeometry args={[0.7, 0.34, 0.4]} />
-            <meshStandardMaterial color={color} roughness={0.5} />
-          </mesh>
-          {/* wheels */}
-          {[
-            [-0.32, -0.32], [0.32, -0.32], [-0.32, 0.32], [0.32, 0.32],
-          ].map(([wx, wz], i) => (
-            <mesh key={i} position={[wx, 0.07, wz]} rotation={[0, 0, Math.PI / 2]}>
-              <cylinderGeometry args={[0.07, 0.07, 0.06, 10]} />
-              <meshStandardMaterial color="#334155" roughness={0.8} />
-            </mesh>
-          ))}
-          {/* push handle at back (-Z) */}
-          {[-0.28, 0.28].map((hx) => (
-            <mesh key={hx} position={[hx, 0.75, -0.42]}>
-              <cylinderGeometry args={[0.025, 0.025, 0.6, 8]} />
-              <meshStandardMaterial color="#64748b" roughness={0.4} metalness={0.4} />
-            </mesh>
-          ))}
-          <mesh position={[0, 1.02, -0.42]} rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.03, 0.03, 0.66, 8]} />
-            <meshStandardMaterial color="#64748b" roughness={0.4} metalness={0.4} />
-          </mesh>
-          {/* direction arrow */}
-          <mesh position={[0, 0.5, 0.62]} rotation={[Math.PI / 2, 0, 0]}>
-            <coneGeometry args={[0.09, 0.28, 8]} />
-            <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.4} />
-          </mesh>
+          {/* realistic trolley — faces local +Z */}
+          <TrolleyModel color={color} />
 
           {/* floating id label — inside the moving group so it follows the
               cart; distance-gated to avoid DOM work for far carts */}

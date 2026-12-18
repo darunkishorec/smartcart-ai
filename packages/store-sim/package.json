@@ -1,0 +1,24 @@
+{
+  "name": "@smartcart/store-sim",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared store layout, cart simulation engine and store-map types — single source for the customer app, management twin and (later) the admin dashboard.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@smartcart/layout-engine": "*",
+    "@smartcart/mock-data": "*",
+    "@smartcart/types": "*"
+  },
+  "files": [
+    "src"
+  ],
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  },
+  "scripts": {
+    "test": "vitest run"
+  }
+}

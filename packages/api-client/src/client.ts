@@ -14,6 +14,8 @@ import type {
   ProductRequest,
   ProductResponse,
   RegisterRequest,
+  ScanEventRequest,
+  ScanEventResponse,
   SessionResponse,
   StartSessionRequest,
   StoreResponse,
@@ -409,6 +411,12 @@ export class SmartCartApi {
       this.http.get<Page<UserResponse>>('/admin/users', params, signal),
     updateStatus: (id: string, status: string, signal?: AbortSignal) =>
       this.http.put<UserResponse>(`/admin/users/${id}/status`, { status }, signal),
+  };
+
+  // -- scanner -----------------------------------------------------------------
+  scanner = {
+    submitEvent: (req: ScanEventRequest, signal?: AbortSignal) =>
+      this.http.post<ScanEventResponse>('/scanner/events', req, signal),
   };
 
   // -- layouts -------------------------------------------------------------------

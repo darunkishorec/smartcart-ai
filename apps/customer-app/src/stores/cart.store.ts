@@ -1,6 +1,12 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { CartItem, Product } from '@smartcart/types';
+import {
+  pushAddItem,
+  pushRemoveItem,
+  pushSetQuantity,
+  registerCartHydrator,
+} from '../services/sessionSync.service';
 
 interface CartState {
   items: CartItem[];
@@ -54,6 +60,9 @@ export const useCartStore = create<CartState>()(
             ],
           });
         }
+        // Mirror the delta to the backend cart when reachable (no-op in
+        // demo mode — see sessionSync.service.ts).
+        if (added > 0) void pushAddItem(product.id, added);
         return added;
       },
 
@@ -66,18 +75,27 @@ export const useCartStore = create<CartState>()(
                   i.productId === productId ? { ...i, quantity } : i,
                 ),
         }));
+        void pushSetQuantity(productId, quantity);
       },
 
-      removeProduct: (productId) =>
+      removeProduct: (productId) => {
         set((state) => ({
           items: state.items.filter((i) => i.productId !== productId),
-        })),
+        }));
+        void pushRemoveItem(productId);
+      },
 
       clear: () => set({ items: [] }),
     }),
     { name: 'smartcart-cart' },
   ),
 );
+
+// Server cart → local store hydration (no-op until a backend session
+// exists; see sessionSync.service.ts).
+registerCartHydrator((items) => {
+  useCartStore.setState({ items });
+});
 
 /** Derived totals — kept out of the store to avoid stale duplicates. */
 export function cartTotals(items: CartItem[]) {

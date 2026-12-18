@@ -30,11 +30,11 @@ def test_product_search() -> None:
 
 def test_get_product_by_barcode() -> None:
     with TestClient(app) as client:
-        response = client.get("/api/v1/products/barcode/8900000000011")
+        response = client.get("/api/v1/products/barcode/8900000000012")
         assert response.status_code == 200
         body = response.json()
         assert body["success"] is True
-        assert body["data"]["barcode"] == "8900000000011"
+        assert body["data"]["barcode"] == "8900000000012"
         assert body["data"]["sku"] == "TEST-001"
 
 

@@ -65,10 +65,11 @@ export function IsometricStore() {
       <color attach="background" args={['#eef4fb']} />
       <fog attach="fog" args={['#eef4fb', 140, 320]} />
 
-      <ambientLight intensity={0.85} />
+      <ambientLight intensity={0.75} />
       <directionalLight
         position={[width * 0.7, depth * 1.6, depth * 0.9]}
-        intensity={1.15}
+        intensity={1.3}
+        color="#fff6e8"
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-width / 2}
@@ -77,7 +78,7 @@ export function IsometricStore() {
         shadow-camera-bottom={-depth}
         shadow-camera-far={depth * 4}
       />
-      <hemisphereLight args={['#ffffff', '#dbe7f5', 0.5]} />
+      <hemisphereLight args={['#ffffff', '#e8e0d2', 0.55]} />
 
       <Suspense fallback={null}>
         <StoreEnvironment layout={layout} onSectionClick={handleSectionClick} />

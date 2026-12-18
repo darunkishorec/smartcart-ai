@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { ArrowLeft, PackageX, Plus, ScanBarcode, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, MapPin, PackageX, Plus, ScanBarcode, ShieldCheck } from 'lucide-react';
 import { Badge, Button, Card, Skeleton } from '@smartcart/ui';
 import type { NutritionInfo } from '@smartcart/types';
 import { catalogService } from '../services/catalog.service';
 import { formatPrice } from '../lib/constants';
 import { useCartStore } from '../stores/cart.store';
+import { guidance } from '../stores/guidance.store';
 import { useToastStore } from '../stores/toast.store';
 import { ProductVisual } from '../components/ProductVisual';
 import { QuantityStepper } from '../components/QuantityStepper';
@@ -37,6 +38,7 @@ export function ProductPage() {
   });
 
   const addProduct = useCartStore((s) => s.addProduct);
+  const navigate = useNavigate();
   const items = useCartStore((s) => s.items);
   const pushToast = useToastStore((s) => s.push);
   const [qty, setQty] = useState(1);
@@ -92,6 +94,18 @@ export function ProductPage() {
       description: formatPrice(product.priceMinor * added),
     });
     setQty(1);
+  };
+
+  const handleNavigate = () => {
+    if (!guidance.setDestinationForProduct(product)) {
+      pushToast({
+        kind: 'warning',
+        title: 'No shelf location',
+        description: `${product.name} isn't mapped to a shelf in the store layout yet.`,
+      });
+      return;
+    }
+    navigate('/navigate');
   };
 
   return (
@@ -182,6 +196,9 @@ export function ProductPage() {
             />
             <Button size="lg" onClick={handleAdd} disabled={!product.inStock} className="flex-1 sm:flex-none">
               <Plus className="h-4 w-4" /> Add to Cart
+            </Button>
+            <Button size="lg" variant="outline" onClick={handleNavigate}>
+              <MapPin className="h-4 w-4" /> Navigate
             </Button>
           </div>
           {!product.inStock && (

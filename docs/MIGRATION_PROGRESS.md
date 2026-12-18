@@ -2,16 +2,16 @@
 
 ## Current phase
 
-Phase 03 — Authentication and product management. Status: implemented and verified; awaiting explicit user approval before Phase 04.
+Phase 04 — Continuous automatic barcode scanning. Status: implemented and verified; awaiting explicit user approval before Phase 05.
 
 ## Completed phases
 
 - Phase 01 — Repository audit and complete backend migration. Approved by user; old Spring Boot backend removed from active tree and Python skeleton created.
 - Phase 02 — Python backend foundation and PostgreSQL. Approved by user; models, Alembic migration, public catalog endpoints, seed data, and tests implemented.
+- Phase 03 — Authentication and product management. Approved by user; JWT auth, refresh tokens, RBAC guards, `/users/me`, admin product/category/inventory/user endpoints implemented.
 
 ## Pending phases
 
-- Phase 04 Continuous automatic barcode scanning.
 - Phase 05 Automatic cart management and real-time billing.
 - Phase 06 Frontend integration and intelligence.
 - Phase 07 Security, performance, testing and deployment.
@@ -20,53 +20,44 @@ Phase 03 — Authentication and product management. Status: implemented and veri
 
 - Phase 01 approved.
 - Phase 02 approved by user on 2026-12-18.
-- Phase 03 approved by user on 2026-12-18 ("start Phase 03") and implemented in this run.
+- Phase 03 approved by user on 2026-12-18 ("start Phase 03").
+- Phase 04 started after user requested GitHub push; push completed to `origin/migration/python-fastapi-phase-01` before Phase 04 implementation.
 - Explicit approval is required after each phase before continuing.
 
 ## Files modified
 
-### Phase 03 backend files
+### Phase 04 backend files
 
-- `services/backend/requirements.txt` — added `argon2-cffi`, `PyJWT`, `email-validator`.
-- `services/backend/app/core/security.py` — Argon2 password hashing, JWT access tokens, opaque refresh tokens with SHA-256 hashes.
-- `services/backend/app/api/deps.py` — Bearer auth dependency, current-user loading, role guard.
-- `services/backend/app/schemas/{auth,user,store,inventory}.py` — auth/user/store/inventory DTOs.
-- `services/backend/app/schemas/{product,category}.py` — added create/update request DTOs.
-- `services/backend/app/repositories/{user,store,inventory}.py` — new repositories; extended category/product repositories.
-- `services/backend/app/services/{auth,user,store,inventory}.py` — new services; extended product service with admin catalog operations.
-- `services/backend/app/api/v1/{auth,users,stores,admin}.py` — new routers; updated `router.py`.
-- `services/backend/scripts/seed_dev.py` — seeds admin/customer demo users.
-- `services/backend/app/tests/{conftest,test_auth,test_admin_catalog}.py` — auth/RBAC/catalog/inventory tests.
-- `services/backend/README.md` — documented auth/admin endpoints and demo credentials.
+- `services/backend/app/scanner/barcode_validator.py` — EAN-13/EAN-8/UPC-A/UPC-E/Code128 payload validation and format detection.
+- `services/backend/app/schemas/scan.py` — scan-event request/response DTOs.
+- `services/backend/app/repositories/scan.py` — scan-event persistence/idempotency lookup.
+- `services/backend/app/services/scan.py` — validation, session/trolley checks, product lookup, ScanEvent status transitions, duplicate handling.
+- `services/backend/app/api/v1/scanner.py` — `POST /api/v1/scanner/events`.
+- `services/backend/app/api/v1/router.py` — scanner router registration.
+- `services/backend/app/tests/test_scanner.py` — scan acceptance/unknown/invalid/idempotency/repeat/Code128 tests.
+- `services/backend/app/tests/conftest.py` — clears scan events per test session and keeps the seeded product barcode valid.
+- `services/backend/scripts/seed_dev.py` — corrected invalid EAN-13 check digits for seeded product barcodes.
 
-### Runtime artifacts
+### Phase 04 frontend/api-client files
 
-- Backend running on `http://localhost:8000`.
-- Customer frontend running on `http://localhost:5173` with `VITE_API_URL=http://localhost:8000/api/v1`.
-- Local PostgreSQL cluster remains on `localhost:5433`.
+- `packages/api-client/src/types.ts` — `ScanEventRequest`, `ScanEventResponse`, `ScanEventStatus`.
+- `packages/api-client/src/client.ts` — `api.scanner.submitEvent`.
+- `apps/customer-app/src/services/scanner.service.ts` — posts confirmed scan events to the backend, falls back to catalog lookup when unreachable.
+- `apps/customer-app/src/pages/ScanPage.tsx` — uses `scanBarcode` so scanned barcodes go through backend validation while preserving the existing UI.
 
 ## Tests executed
 
-- `./.venv/Scripts/python.exe -m compileall app alembic scripts` — passed.
-- `./.venv/Scripts/python.exe -m pytest app/tests -q` — **10 passed**.
-- `./.venv/Scripts/python.exe scripts/seed_dev.py` — passed; demo users created.
-- Manual API verification:
-  - `POST /api/v1/auth/register` — 200, CUSTOMER role.
-  - `POST /api/v1/auth/login` — 200 for admin/customer.
-  - `GET /api/v1/users/me` — 200 with Bearer token; 401 without token.
-  - `POST /api/v1/auth/refresh` — 200 with rotation; reused refresh token rejected.
-  - `POST /api/v1/auth/logout` — 200.
-  - `GET /api/v1/admin/products` as CUSTOMER — 403; as ADMIN — 200.
-  - Admin product create/update/delete lifecycle — passed; public product returns 404 after deactivation.
-  - Admin inventory create/adjust — passed; negative-stock adjustment rejected with 422.
+- `./.venv/Scripts/python.exe -m pytest app/tests -q` — **16 passed**.
+- `npm run typecheck:customer` — passed.
+- Dev database barcode check-digit corrections applied to seeded products.
 
 ## Known issues
 
-- Frontend apps still use mock/simulated auth and admin data stores; wiring them to these endpoints is Phase 06 work.
-- Scanner, cart, billing, WebSocket, store layout, trolley, and order endpoints remain for later phases.
-- Product delete is a soft deactivation (`status=INACTIVE`), not a hard delete.
-- Rate limiting is not implemented yet (planned for Phase 07).
+- Scanner endpoint is currently public for prototype integration; session/cart authorization hardening belongs with Phase 05/07.
+- Backend scan processing records `PRODUCT_FOUND`/`UNKNOWN_PRODUCT`/`INVALID_BARCODE`; automatic cart addition and WebSocket billing events are Phase 05.
+- Frontend still falls back to catalog/mock lookup if the backend is unreachable.
+- Rate limiting, WebSocket auth, and production deployment remain for later phases.
 
 ## Next authorized action
 
-- Stop here. Request explicit user approval before starting Phase 04 — Continuous automatic barcode scanning.
+- Stop here. Request explicit user approval before starting Phase 05 — Automatic cart management and real-time billing.

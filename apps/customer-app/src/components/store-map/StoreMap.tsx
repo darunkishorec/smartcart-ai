@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { StoreMapStats } from './StoreMapStats';
 import { StoreMapControls } from './StoreMapControls';
 import { CartDetailsPanel } from './CartDetailsPanel';
@@ -16,6 +16,12 @@ const IsometricStore = lazy(() =>
  * All cart data is DEMO/SIMULATED until the backend integration phase.
  */
 export function StoreMap() {
+  // Ensure the customer's guided trolley is bound into the shared sim so
+  // the twin shows it even if the shopper hasn't opened /navigate yet.
+  useEffect(() => {
+    void import('../../stores/guidance.store');
+  }, []);
+
   return (
     <div className="relative -mx-4 -mt-6 h-[calc(100dvh-12.5rem)] min-h-[520px] overflow-hidden rounded-none bg-[#eef4fb] sm:-mx-6 lg:h-[calc(100dvh-8rem)] lg:rounded-3xl lg:shadow-card">
       <Suspense

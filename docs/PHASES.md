@@ -87,3 +87,103 @@ Phase 05 replaces with real API calls without touching UI code.
 **Not in scope (later phases):** payment/order creation/QR pass
 (Phase 06), AI recognition & recommendations (Phase 07), 3D map
 (Phase 04), backend persistence (Phase 05).
+
+## Rebuild track — Digital Twin & Smart Trolley (new phase order)
+
+| Phase | Scope                                              | Status      |
+|-------|----------------------------------------------------|-------------|
+| 00    | Codebase audit + architecture plan                 | Done        |
+| 01    | Realistic 3D isometric supermarket digital twin    | Done        |
+| 02    | Realistic 3D shopping trolley model                | Done        |
+| 03    | Customer-facing immersive trolley navigation UI    | Done        |
+| 04    | Cart movement, pathfinding, shared simulation      | Done        |
+| 05    | Backend, database, real-time integration           | In progress |
+| 06    | Testing, optimization, deployment                  | Not started |
+
+## Rebuild Phase 01 summary
+
+**Real:** rebuilt `StoreEnvironment.tsx` visuals in place (same
+`{ layout, onSectionClick }` contract): procedural 2 m floor-tile
+canvas texture, framed glass perimeter walls with header band and
+entrance/exit wall openings, aisle carpet strips with edge lines,
+gondola shelving (kick plate, side/back panels, shelf boards, price
+rails, canopy, hanging sign) with aisle-facing orientation computed
+from geometry (fixes north/south face bug), instanced product boxes
+(drei `Instances`, deterministic per-product colors), detailed
+self-checkout counters (conveyor, card reader, bagging platform,
+queue rails), entrance/exit gates with turnstiles, basket stacks,
+promo end-caps, plants. Warmer lighting in `IsometricStore`.
+
+**Unchanged:** layout-engine, `cartSimulationService`, all HUD
+components, routes, contracts.
+
+## Rebuild Phase 02 summary
+
+**Real:** new shared `TrolleyModel` component
+(`components/store-map/TrolleyModel.tsx`) — wire basket (corner
+posts, top rim, wire grid), undercarriage frame, 4 caster wheels,
+angled push handle with accent grip, smart display post + emissive
+status screen. `SmartCartMarker` renders it in place of the
+primitive box assembly; status ring, trail, route highlight, labels
+and tooltip unchanged. Reused by the customer viewport (Phase 03).
+
+## Rebuild Phase 03 summary
+
+**Real:** `/navigate` route — immersive customer trolley guidance.
+`guidance.store.ts` engine: product-to-shelf resolution via
+`productShelfIndex`+`shelfAnchor`, A* route on the shared walkable
+grid, kinematic trolley tick (1.15 m/s), turn instructions, arrival
+detection, POI destinations (self-checkout). `TrolleyViewport`:
+chase-cam R3F canvas rendering the same `StoreEnvironment` +
+`TrolleyModel`, live route polyline and pulsing destination beacon.
+`GuidanceSheet` bottom panel: instruction, remaining distance,
+progress, arrived-to-add-to-cart, cart strip (tap item to re-route).
+Entry points: ProductPage "Navigate" button, new "Navigate" nav
+item, checkout quick action. Lazy-loaded chunk like /map.
+
+**Simulated:** trolley kinematics (local tick; Phase 05 swaps to
+backend/indoor-positioning feed).
+
+## Rebuild Phase 04 summary
+
+**Real:** new `@smartcart/store-sim` workspace package — canonical
+home of `DEMO_LAYOUT`/`MAP_PRODUCTS`, `cartRoutes`, store-map types
+and `cartSimulationService` (app files are now re-export shims; the
+test suite moved with it, 14/14 pass). `attachExternalCart()` lets
+externally-driven carts join the twin: the customer's guided trolley
+(`YOU-<trolleyId>`) is bound from `guidance.store` and mirrored into
+`/map` snapshots/HUD/selection alongside the simulated fleet.
+Product destinations resolve to real shelf anchors via the layout
+engine; fleet carts already pathfind with the same A*.
+
+**Simulated:** fleet itineraries, customer kinematics, layout data
+(`DEMO_LAYOUT` fixture).
+
+**Not in scope:** admin-dashboard twin embed (components still live
+in customer-app; extract to a shared UI package if needed), backend
+position stream (Phase 05).
+
+## Rebuild Phase 05 summary (in progress)
+
+**Real:** customer-app now talks to the Spring Boot backend via
+`@smartcart/api-client` with per-call mock fallback:
+- `services/api.ts` — SmartCartApi singleton (`VITE_API_URL`,
+  default http://localhost:8080/api/v1) + session token store.
+- `catalog.service.ts` — API-first for categories/products/detail/
+  barcode; mocks only when the backend is unreachable or lacks an
+  endpoint (SKU lookup stays mock — no backend route yet).
+- `layout.service.ts` — published layout via stores+layouts endpoints,
+  mock fallback.
+- `sessionSync.service.ts` — guest auth (auto register/login, creds in
+  localStorage), trolley/store UUID resolution (FM-001 / trolley code),
+  POST /sessions, and cart mutation mirroring
+  (add/update/remove → cart API → server-cart hydration into the
+  zustand store). Every path fails soft to local-only mode.
+- Fixed pre-existing syntax bug in api-client types.ts doc comment
+  (`**/` terminated the block comment) and a pre-existing admin
+  typecheck error (missing `offline` trolley status).
+
+**Blocked pending infra:** backend runtime verification — needs
+PostgreSQL (docker-compose on :5433 or local PG credentials) to boot
+Flyway + JWT. Live twin positions (trolley PUT is admin-only; no
+public positions feed yet) is the remaining Phase 05 sub-phase.

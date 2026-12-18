@@ -1,10 +1,16 @@
 import { NavLink } from 'react-router-dom';
 import { NAV_ITEMS } from '../../lib/nav';
-import { MOCK_TROLLEY, STORE_INFO } from '../../lib/constants';
+import { MOCK_TROLLEY, STORE_INFO, formatPrice } from '../../lib/constants';
+import { cartTotals, useCartStore } from '../../stores/cart.store';
+import { useSessionStore } from '../../stores/session.store';
 import { cn } from '@smartcart/ui';
 
 /** Desktop sidebar — hidden below lg, replaced by BottomNav. */
 export function Sidebar() {
+  const items = useCartStore((s) => s.items);
+  const session = useSessionStore((s) => s.session);
+  const trolleyId = session?.trolleyId ?? MOCK_TROLLEY.id;
+  const { itemCount, subtotalMinor } = cartTotals(items);
   return (
     <aside className="hidden w-[15rem] shrink-0 flex-col border-r border-border bg-surface lg:flex">
       {/* Brand */}
@@ -47,8 +53,17 @@ export function Sidebar() {
       {/* Session footer */}
       <div className="border-t border-border p-4">
         <div className="rounded-xl bg-muted-surface p-3">
-          <p className="text-xs font-medium text-muted">Active session</p>
-          <p className="mt-0.5 text-sm font-semibold">Trolley {MOCK_TROLLEY.id}</p>
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-medium text-muted">Active session</p>
+            <span className="flex items-center gap-1.5 text-[10px] font-semibold text-success">
+              <span className="h-1.5 w-1.5 rounded-full bg-success" />
+              LIVE
+            </span>
+          </div>
+          <p className="mt-0.5 text-sm font-semibold">Trolley {trolleyId}</p>
+          <p className="mt-0.5 text-xs text-muted">
+            {itemCount} item{itemCount === 1 ? '' : 's'} · {formatPrice(subtotalMinor)}
+          </p>
         </div>
       </div>
     </aside>

@@ -14,6 +14,7 @@ const NEXT_STATUS: Record<TrolleyStatus, { label: string; to: TrolleyStatus } | 
   idle: { label: 'Activate', to: 'active' },
   charging: { label: 'Mark ready', to: 'idle' },
   maintenance: { label: 'Return to service', to: 'idle' },
+  offline: { label: 'Mark available', to: 'idle' },
 };
 
 export function TrolleysPage() {

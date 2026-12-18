@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Search, SearchX } from 'lucide-react';
+import { Search, SearchX, X } from 'lucide-react';
 import { Input, Skeleton } from '@smartcart/ui';
 import { useCategories, useProducts } from '../hooks/useCatalog';
 import { ProductCard } from '../components/ProductCard';
@@ -50,33 +50,44 @@ export function ShopPage() {
 
   return (
     <div className="space-y-5">
-      {/* Search */}
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-        <Input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search products, brands or SKU…"
-          className="h-12 pl-11 text-base"
-          aria-label="Search products"
-        />
-      </div>
-
-      {/* Category chips */}
-      <div className="scrollbar-thin -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
-        <CategoryChip
-          label="All"
-          active={activeCategory === 'all'}
-          onClick={() => setCategory('all')}
-        />
-        {categories?.map((c) => (
-          <CategoryChip
-            key={c.id}
-            label={c.name}
-            active={activeCategory === c.id}
-            onClick={() => setCategory(c.id)}
+      {/* Sticky search + category toolbar */}
+      <div className="sticky top-0 z-20 -mx-4 space-y-3 bg-background/90 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search products, brands or SKU…"
+            className="h-12 pl-11 pr-11 text-base"
+            aria-label="Search products"
           />
-        ))}
+          {query && (
+            <button
+              onClick={() => setQuery('')}
+              aria-label="Clear search"
+              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted transition-colors hover:bg-muted-surface hover:text-foreground"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+
+        {/* Category chips */}
+        <div className="scrollbar-thin -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+          <CategoryChip
+            label="All"
+            active={activeCategory === 'all'}
+            onClick={() => setCategory('all')}
+          />
+          {categories?.map((c) => (
+            <CategoryChip
+              key={c.id}
+              label={c.name}
+              active={activeCategory === c.id}
+              onClick={() => setCategory(c.id)}
+            />
+          ))}
+        </div>
       </div>
 
       {/* Result header */}

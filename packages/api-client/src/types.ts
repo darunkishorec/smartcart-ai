@@ -264,6 +264,42 @@ export interface OrderResponse {
 }
 
 // ---------------------------------------------------------------------------
+// Scanner
+// ---------------------------------------------------------------------------
+
+export type ScanEventStatus =
+  | 'PRODUCT_FOUND'
+  | 'UNKNOWN_PRODUCT'
+  | 'INVALID_BARCODE'
+  | 'DUPLICATE_IGNORED'
+  | 'ERROR';
+
+export interface ScanEventRequest {
+  eventId: string;
+  barcode: string;
+  barcodeFormat?: string;
+  sessionId?: string;
+  trolleyId?: string;
+  confidence?: number;
+  frameConfirmations?: number;
+  payload?: Record<string, unknown>;
+}
+
+export interface ScanEventResponse {
+  eventId: string;
+  barcode: string;
+  barcodeFormat?: string;
+  status: ScanEventStatus | string;
+  product?: ProductResponse | null;
+  duplicate: boolean;
+  confidence?: number;
+  frameConfirmations: number;
+  sessionId?: string;
+  trolleyId?: string;
+  createdAt?: string;
+}
+
+// ---------------------------------------------------------------------------
 // Trolleys & users
 // ---------------------------------------------------------------------------
 

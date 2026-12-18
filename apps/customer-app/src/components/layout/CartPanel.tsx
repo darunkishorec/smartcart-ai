@@ -119,13 +119,18 @@ export function CartPanel({ onClose }: CartPanelProps) {
       </div>
 
       {/* Footer */}
-      <div className="shrink-0 border-t border-border p-4">
+      <div className="shrink-0 border-t border-border bg-surface p-4">
         <div className="mb-1 flex items-center justify-between text-sm">
-          <span className="text-muted">Subtotal</span>
+          <span className="text-muted">Subtotal · {itemCount} item{itemCount === 1 ? '' : 's'}</span>
           <span className="font-semibold tabular-nums">{formatPrice(subtotalMinor)}</span>
         </div>
         <div className="mb-3 flex items-center justify-between text-xs text-muted">
-          <span>Taxes calculated at checkout</span>
+          <span>Taxes included in prices</span>
+          <span className="tabular-nums">{formatPrice(subtotalMinor)}</span>
+        </div>
+        <div className="mb-3 flex items-center justify-between border-t border-border pt-3">
+          <span className="text-sm font-semibold">Estimated total</span>
+          <span className="text-base font-bold tabular-nums">{formatPrice(subtotalMinor)}</span>
         </div>
         <Link to="/checkout" onClick={onClose} className="block">
           <Button className="w-full" size="lg" disabled={lines.length === 0}>

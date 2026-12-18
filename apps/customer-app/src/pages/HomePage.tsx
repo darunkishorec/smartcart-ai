@@ -1,11 +1,13 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowRight, LayoutGrid, Map, ScanLine, Sparkles } from 'lucide-react';
+import { ArrowRight, LayoutGrid, Map, Navigation, ScanLine, Sparkles } from 'lucide-react';
 import { Badge, Card, Skeleton } from '@smartcart/ui';
 import { NAV_ITEMS } from '../lib/nav';
 import { MOCK_TROLLEY, STORE_INFO } from '../lib/constants';
 import { useSessionStore } from '../stores/session.store';
-import { useCartStore } from '../stores/cart.store';
+import { useCustomerStore } from '../stores/customer.store';
+import { cartTotals, useCartStore } from '../stores/cart.store';
+import { formatPrice } from '../lib/constants';
 import { useCategories, useProducts } from '../hooks/useCatalog';
 import { ProductCard } from '../components/ProductCard';
 import { categoryMeta } from '../lib/category-meta';
@@ -14,6 +16,7 @@ const ACTION_ICONS = {
   '/shop': LayoutGrid,
   '/scan': ScanLine,
   '/map': Map,
+  '/navigate': Navigation,
 } as const;
 
 const container = {
@@ -27,19 +30,24 @@ const item = {
 
 export function HomePage() {
   const session = useSessionStore((s) => s.session);
+  const customer = useCustomerStore((s) => s.customer);
   const cartItems = useCartStore((s) => s.items);
   const { data: products, isLoading } = useProducts();
   const { data: categories } = useCategories();
 
   const actions = NAV_ITEMS.filter((n) => n.to !== '/');
   const itemCount = cartItems.reduce((s, i) => s + i.quantity, 0);
+  const { subtotalMinor } = cartTotals(cartItems);
   const featured = products?.filter((p) => p.inStock).slice(0, 8) ?? [];
 
   return (
     <motion.div variants={container} initial="hidden" animate="show" className="space-y-8">
       {/* Greeting */}
       <motion.header variants={item}>
-        <p className="text-sm font-medium text-primary">{STORE_INFO.name}</p>
+        <p className="text-sm font-medium text-primary">
+          {STORE_INFO.name}
+          {customer ? ` · Hi, ${customer.name.split(' ')[0]}` : ''}
+        </p>
         <h1 className="mt-1 text-3xl font-semibold tracking-tight">
           Ready when you are.
         </h1>
@@ -58,7 +66,7 @@ export function HomePage() {
             <div>
               <p className="text-sm font-semibold">Shopping session active</p>
               <p className="text-xs text-muted">
-                Trolley {session?.trolleyId ?? MOCK_TROLLEY.id} · {itemCount} item{itemCount === 1 ? '' : 's'} in cart
+                Trolley {session?.trolleyId ?? MOCK_TROLLEY.id} · {itemCount} item{itemCount === 1 ? '' : 's'} · {formatPrice(subtotalMinor)}
               </p>
             </div>
           </div>

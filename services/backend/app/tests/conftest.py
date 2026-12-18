@@ -8,11 +8,12 @@ os.environ["DATABASE_URL"] = os.environ.get(
     "postgresql+psycopg://smartcart:smartcart@localhost:5433/smartcart_test",
 )
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app.core.database import Base, SessionLocal, engine
 from app.core.security import hash_password
 from app.models.catalog import Category, Product
+from app.models.scan import ScanEvent
 from app.models.inventory import Inventory
 from app.models.store import Store
 from app.models.user import Role, User
@@ -25,6 +26,7 @@ PRODUCT_ID = uuid.UUID("30000000-0000-0000-0000-000000000001")
 def _seed_test_data() -> None:
     db = SessionLocal()
     try:
+        db.execute(delete(ScanEvent))
         roles = {
             "ADMIN": uuid.UUID("00000000-0000-0000-0000-000000000001"),
             "STAFF": uuid.UUID("00000000-0000-0000-0000-000000000002"),
@@ -66,7 +68,7 @@ def _seed_test_data() -> None:
                     id=PRODUCT_ID,
                     product_name="Test Milk 1L",
                     sku="TEST-001",
-                    barcode="8900000000011",
+                    barcode="8900000000012",
                     category_id=CATEGORY_ID,
                     brand="TestBrand",
                     price=Decimal("68.00"),
@@ -75,6 +77,9 @@ def _seed_test_data() -> None:
                     tags=["test", "dairy"],
                 )
             )
+        product = db.get(Product, PRODUCT_ID)
+        if product is not None and product.barcode != "8900000000012":
+            product.barcode = "8900000000012"
         exists = db.scalar(
             select(Inventory).where(Inventory.store_id == STORE_ID, Inventory.product_id == PRODUCT_ID)
         )

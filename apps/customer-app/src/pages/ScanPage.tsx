@@ -1,86 +1,44 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { BrowserQRCodeReader, type IScannerControls } from '@zxing/browser';
-import {
-  BarcodeFormat,
-  DecodeHintType,
-} from '@zxing/library';
-import { motion } from 'framer-motion';
-import {
-  Camera,
-  CameraOff,
-  Keyboard,
-  ScanBarcode,
-  ScanLine,
-  Sparkles,
-} from 'lucide-react';
+import { useCallback, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { CheckCircle2, Keyboard, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { Button, Input } from '@smartcart/ui';
-import { catalogService } from '../services/catalog.service';
+import { BarcodeScanner } from '../components/scanner/BarcodeScanner';
+import { scanBarcode } from '../services/scanner.service';
 import { useCartStore } from '../stores/cart.store';
 import { useToastStore } from '../stores/toast.store';
 import { formatPrice } from '../lib/constants';
 
-type ScannerState = 'idle' | 'starting' | 'scanning' | 'error';
-
-const RETAIL_FORMATS = [
-  BarcodeFormat.EAN_13,
-  BarcodeFormat.EAN_8,
-  BarcodeFormat.UPC_A,
-  BarcodeFormat.UPC_E,
-  BarcodeFormat.CODE_128,
-  BarcodeFormat.CODE_39,
-  BarcodeFormat.ITF,
-  BarcodeFormat.CODABAR,
-  BarcodeFormat.QR_CODE,
-];
-
-/** Ignore repeat decodes of the same code within this window. */
-const RESCAN_COOLDOWN_MS = 2500;
+/** Debounce identical manual entries (camera path dedupes in ScanArbiter). */
+const MANUAL_RESUBMIT_MS = 1500;
 
 export function ScanPage() {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const controlsRef = useRef<IScannerControls | null>(null);
-  const readerRef = useRef<BrowserQRCodeReader | null>(null);
-  const lastScanRef = useRef<{ code: string; at: number } | null>(null);
+  const lastManualRef = useRef<{ code: string; at: number } | null>(null);
 
-  const [state, setState] = useState<ScannerState>('idle');
-  const [error, setError] = useState<string | null>(null);
   const [manualCode, setManualCode] = useState('');
   const [manualBusy, setManualBusy] = useState(false);
   const [lastFound, setLastFound] = useState<string | null>(null);
+  const [sound, setSound] = useState(false);
+  const [scanFlash, setScanFlash] = useState<{ id: number; name: string } | null>(null);
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const addProduct = useCartStore((s) => s.addProduct);
   const pushToast = useToastStore((s) => s.push);
-
-  const stopScanner = useCallback(() => {
-    controlsRef.current?.stop();
-    controlsRef.current = null;
-    readerRef.current = null;
-    setState('idle');
-  }, []);
-
-  useEffect(() => stopScanner, [stopScanner]);
 
   const handleCode = useCallback(
     async (rawCode: string) => {
       const code = rawCode.trim();
       if (!code) return;
 
-      // Debounce identical consecutive scans.
-      const now = Date.now();
-      if (
-        lastScanRef.current?.code === code &&
-        now - lastScanRef.current.at < RESCAN_COOLDOWN_MS
-      ) {
-        return;
-      }
-      lastScanRef.current = { code, at: now };
-
-      const product = await catalogService.findByBarcode(code);
+      const result = await scanBarcode(code);
+      const product = result.product;
       if (!product) {
         pushToast({
           kind: 'error',
-          title: 'Product not recognized',
-          description: `No catalog match for ${code}`,
+          title: result.status === 'INVALID_BARCODE' ? 'Invalid barcode' : 'Product not recognized',
+          description:
+            result.status === 'INVALID_BARCODE'
+              ? `Barcode ${code} is not a supported retail format`
+              : `No catalog match for ${code}`,
         });
         return;
       }
@@ -93,6 +51,10 @@ export function ScanPage() {
         });
       } else {
         setLastFound(product.name);
+        const id = Date.now();
+        setScanFlash({ id, name: product.name });
+        if (flashTimer.current) clearTimeout(flashTimer.current);
+        flashTimer.current = setTimeout(() => setScanFlash(null), 1800);
         pushToast({
           kind: 'success',
           title: `Scanned: ${product.name}`,
@@ -103,43 +65,20 @@ export function ScanPage() {
     [addProduct, pushToast],
   );
 
-  const startScanner = useCallback(async () => {
-    if (!videoRef.current) return;
-    setState('starting');
-    setError(null);
-    try {
-      const hints = new Map();
-      hints.set(DecodeHintType.POSSIBLE_FORMATS, RETAIL_FORMATS);
-      const reader = new BrowserQRCodeReader(hints);
-      readerRef.current = reader;
-      controlsRef.current = await reader.decodeFromConstraints(
-        {
-          video: {
-            facingMode: 'environment',
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-          },
-        },
-        videoRef.current,
-        (result) => {
-          if (result) void handleCode(result.getText());
-        },
-      );
-      setState('scanning');
-    } catch (e) {
-      setState('error');
-      setError(
-        e instanceof DOMException && e.name === 'NotAllowedError'
-          ? 'Camera permission denied. Allow camera access or enter the barcode manually below.'
-          : 'Camera unavailable on this device. You can still enter barcodes manually.',
-      );
-    }
-  }, [handleCode]);
-
   const handleManualSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const code = manualCode.trim();
     if (!code || manualBusy) return;
+
+    const now = Date.now();
+    if (
+      lastManualRef.current?.code === code &&
+      now - lastManualRef.current.at < MANUAL_RESUBMIT_MS
+    ) {
+      return;
+    }
+    lastManualRef.current = { code, at: now };
+
     setManualBusy(true);
     await handleCode(code);
     setManualCode('');
@@ -147,7 +86,7 @@ export function ScanPage() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5">
+    <div className="mx-auto max-w-3xl space-y-5">
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">Scan Products</h1>
         <p className="mt-1 text-sm text-muted">
@@ -156,81 +95,47 @@ export function ScanPage() {
         </p>
       </header>
 
-      {/* Viewfinder */}
-      <div className="relative aspect-video overflow-hidden rounded-3xl border border-border bg-foreground">
-        <video
-          ref={videoRef}
-          className="h-full w-full object-cover"
-          muted
-          playsInline
-        />
-
-        {state !== 'scanning' && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-foreground/80 p-6 text-center text-white">
-            {state === 'starting' ? (
-              <>
-                <ScanLine className="h-10 w-10 animate-pulse text-primary-soft" />
-                <p className="text-sm">Starting camera…</p>
-              </>
-            ) : state === 'error' ? (
-              <>
-                <CameraOff className="h-10 w-10 text-white/70" strokeWidth={1.5} />
-                <p className="max-w-xs text-sm text-white/80">{error}</p>
-              </>
-            ) : (
-              <>
-                <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white/10">
-                  <ScanBarcode className="h-8 w-8" strokeWidth={1.5} />
-                </div>
-                <p className="max-w-xs text-sm text-white/70">
-                  Camera scanning uses your trolley's barcode camera. Manual
-                  entry works anywhere.
-                </p>
-              </>
-            )}
-          </div>
-        )}
-
-        {/* Scan reticle */}
-        {state === 'scanning' && (
-          <>
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <div className="relative h-40 w-72">
-                <span className="absolute left-0 top-0 h-8 w-8 rounded-tl-2xl border-l-4 border-t-4 border-primary" />
-                <span className="absolute right-0 top-0 h-8 w-8 rounded-tr-2xl border-r-4 border-t-4 border-primary" />
-                <span className="absolute bottom-0 left-0 h-8 w-8 rounded-bl-2xl border-b-4 border-l-4 border-primary" />
-                <span className="absolute bottom-0 right-0 h-8 w-8 rounded-br-2xl border-b-4 border-r-4 border-primary" />
-                <motion.div
-                  className="absolute inset-x-4 h-0.5 bg-primary/80 shadow-[0_0_12px_rgba(5,150,105,0.8)]"
-                  animate={{ top: ['15%', '85%', '15%'] }}
-                  transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
-                />
-              </div>
+      {/* Scan confirmation flash */}
+      <AnimatePresence>
+        {scanFlash && (
+          <motion.div
+            key={scanFlash.id}
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="pointer-events-none fixed left-1/2 top-24 z-50 -translate-x-1/2"
+          >
+            <div className="flex items-center gap-2 rounded-full bg-success px-4 py-2 text-sm font-medium text-white shadow-overlay">
+              <CheckCircle2 className="h-4 w-4" />
+              {scanFlash.name} added to cart
             </div>
-            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/50 px-3 py-1 text-xs text-white backdrop-blur">
-              Scanning for barcodes…
-            </div>
-          </>
+          </motion.div>
         )}
-      </div>
+      </AnimatePresence>
 
-      {/* Controls */}
-      <div className="flex flex-wrap items-center justify-center gap-3">
-        {state === 'scanning' || state === 'starting' ? (
-          <Button variant="outline" onClick={stopScanner}>
-            <CameraOff className="h-4 w-4" /> Stop Camera
+      <BarcodeScanner
+        onCode={(code) => void handleCode(code)}
+        sound={sound}
+        toolbar={
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setSound((s) => !s)}
+            aria-pressed={sound}
+            title={sound ? 'Mute scan sound' : 'Enable scan sound'}
+          >
+            {sound ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+            {sound ? 'Sound on' : 'Sound off'}
           </Button>
-        ) : (
-          <Button onClick={startScanner}>
-            <Camera className="h-4 w-4" /> {state === 'error' ? 'Retry Camera' : 'Start Camera'}
-          </Button>
-        )}
-        {lastFound && (
-          <span className="text-xs text-muted">
-            Last scanned: <span className="font-medium text-foreground">{lastFound}</span>
-          </span>
-        )}
-      </div>
+        }
+      />
+
+      {lastFound && (
+        <p className="text-center text-xs text-muted">
+          Last scanned: <span className="font-medium text-foreground">{lastFound}</span>
+        </p>
+      )}
 
       {/* Manual entry */}
       <form

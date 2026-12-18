@@ -1,4 +1,6 @@
-import { Outlet } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 import { BottomNav } from './BottomNav';
@@ -6,7 +8,8 @@ import { CartPanel } from './CartPanel';
 import { ToastViewport } from '../ToastViewport';
 import { useUiStore } from '../../stores/ui.store';
 import { useSessionStore } from '../../stores/session.store';
-import { ActivationPage } from '../../pages/ActivationPage';
+import { WelcomePage } from '../../pages/WelcomePage';
+import { ensureBackendSession } from '../../services/sessionSync.service';
 
 /**
  * Customer app shell.
@@ -20,10 +23,17 @@ export function AppShell() {
   const cartDrawerOpen = useUiStore((s) => s.cartDrawerOpen);
   const setCartDrawerOpen = useUiStore((s) => s.setCartDrawerOpen);
   const session = useSessionStore((s) => s.session);
+  const location = useLocation();
 
-  // Trolley activation gate — every shopping flow requires a session.
+  // Kick off backend session + cart hydration once a trolley is active.
+  // Fails soft to local-only mode when the backend is unreachable.
+  useEffect(() => {
+    if (session) void ensureBackendSession();
+  }, [session?.id]);
+
+  // Onboarding gate — every shopping flow requires an active session.
   if (!session) {
-    return <ActivationPage />;
+    return <WelcomePage />;
   }
 
   return (
@@ -34,7 +44,17 @@ export function AppShell() {
         <Header />
         <main className="scrollbar-thin flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-5xl px-4 pb-28 pt-6 sm:px-6 lg:pb-10 lg:pt-8">
-            <Outlet />
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={location.pathname}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.18, ease: 'easeOut' }}
+              >
+                <Outlet />
+              </motion.div>
+            </AnimatePresence>
           </div>
         </main>
       </div>
