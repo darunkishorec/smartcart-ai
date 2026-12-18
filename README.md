@@ -12,8 +12,8 @@ apps/
   admin-dashboard/     Supermarket admin dashboard (Phase 03)
   store-editor/        3D supermarket layout editor (Phase 04)
 services/
-  backend/             Spring Boot 3 modular monolith (Phase 05)
-  ai-service/          Python FastAPI AI service (Phase 07)
+  backend/             Python FastAPI backend (migration Phase 01+)
+  ai-service/          Reserved for future AI services
 packages/
   design-system/       Design tokens + Tailwind preset (Phase 01)
   types/               Shared domain types & API contracts

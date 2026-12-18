@@ -15,14 +15,14 @@ expiring QR pass authorizes exit after verification.
           │  REST + WebSocket      │  REST                  │  REST
           ▼                        ▼                        ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│  services/backend — Spring Boot 3 modular monolith              │
+│  services/backend — Python FastAPI modular monolith             │
 │  (sessions, catalog, cart, orders, payments, QR, admin, layout)  │
 └───────────┬──────────────────────────────────┬───────────────────┘
             │                                  │
             ▼                                  ▼
    ┌─────────────────┐              ┌──────────────────────┐
    │  PostgreSQL     │              │  services/ai-service │
-   │  + Flyway       │              │  FastAPI (CV/rec.)   │
+   │  + Alembic      │              │  Future AI modules   │
    └─────────────────┘              └──────────────────────┘
 ```
 

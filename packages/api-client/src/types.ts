@@ -1,7 +1,6 @@
 /**
- * Backend DTO contracts — mirror the Spring Boot records under
- * services/backend/src/main/java/com/smartcart/**/dto.
- * Field names match the JSON produced by Jackson (camelCase).
+ * Backend DTO contracts — mirror the FastAPI response schemas under
+ * services/backend/app/schemas. Field names match the JSON contract.
  */
 
 // ---------------------------------------------------------------------------

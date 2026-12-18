@@ -1,7 +1,7 @@
 import type { Category, Product } from '@smartcart/types';
 
 /**
- * MOCK CATALOG — shared fixture until the Spring Boot backend (Phase 05).
+ * MOCK CATALOG — shared fixture until the FastAPI backend catalog is live.
  * Used by customer-app and admin-dashboard so both stay consistent.
  * Prices are in minor units (paise); barcodes are EAN-13-shaped.
  */

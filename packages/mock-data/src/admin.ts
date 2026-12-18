@@ -11,7 +11,7 @@ import { MOCK_PRODUCTS, MOCK_STORE_ID } from './catalog';
 /**
  * MOCK ADMIN FIXTURES — Phase 03.
  * Orders/customers/trolleys/layouts/passes are simulated until the
- * Spring Boot backend (Phase 05) and are shared read-only fixtures.
+ * FastAPI backend phases land and are shared read-only fixtures.
  */
 
 // Auth ---------------------------------------------------------------------
