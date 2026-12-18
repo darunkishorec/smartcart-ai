@@ -13,6 +13,8 @@ from sqlalchemy import delete, select
 from app.core.database import Base, SessionLocal, engine
 from app.core.security import hash_password
 from app.models.catalog import Category, Product
+from app.models.order import Order
+from app.models.release import AdminAuditLog, DeviceUpdateDeployment, SoftwareRelease
 from app.models.scan import ScanEvent
 from app.models.inventory import Inventory
 from app.models.store import Store
@@ -26,6 +28,10 @@ PRODUCT_ID = uuid.UUID("30000000-0000-0000-0000-000000000001")
 def _seed_test_data() -> None:
     db = SessionLocal()
     try:
+        # Release/update rows reference users — clear them before user reseed.
+        db.execute(delete(DeviceUpdateDeployment))
+        db.execute(delete(SoftwareRelease))
+        db.execute(delete(AdminAuditLog))
         db.execute(delete(ScanEvent))
         roles = {
             "ADMIN": uuid.UUID("00000000-0000-0000-0000-000000000001"),
@@ -93,6 +99,10 @@ def _seed_test_data() -> None:
                     reorder_level=2,
                 )
             )
+        else:
+            # Checkouts decrement stock — reset so repeated suite runs stay deterministic.
+            exists.available_quantity = 10
+            exists.reserved_quantity = 0
         db.commit()
     finally:
         db.close()

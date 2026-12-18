@@ -3,10 +3,22 @@ import { persist } from 'zustand/middleware';
 import type { ShoppingSession } from '@smartcart/types';
 import { MOCK_STORE_ID } from '@smartcart/mock-data/catalog';
 
+export type SessionMode = 'live' | 'local';
+
 interface SessionState {
   session: ShoppingSession | null;
-  /** Activate a trolley — simulated until backend session API (Phase 05). */
+  /**
+   * 'live' = backed by an active FastAPI shopping session.
+   * 'local' = prototype offline mode (backend unreachable or not yet synced).
+   * Persisted state is NEVER proof of a live session — bootstrapSession()
+   * re-validates against the backend on every app launch.
+   */
+  mode: SessionMode;
+  /** Activate a trolley — local shell until the backend session syncs. */
   activate: (trolleyId: string) => ShoppingSession;
+  /** Adopt the backend session's trolley code when it differs. */
+  setTrolley: (trolleyId: string) => void;
+  setMode: (mode: SessionMode) => void;
   end: () => void;
 }
 
@@ -14,6 +26,7 @@ export const useSessionStore = create<SessionState>()(
   persist(
     (set) => ({
       session: null,
+      mode: 'local',
       activate: (trolleyId) => {
         const session: ShoppingSession = {
           id: crypto.randomUUID(),
@@ -22,10 +35,17 @@ export const useSessionStore = create<SessionState>()(
           status: 'active',
           startedAt: new Date().toISOString(),
         };
-        set({ session });
+        set({ session, mode: 'local' });
         return session;
       },
-      end: () => set({ session: null }),
+      setTrolley: (trolleyId) =>
+        set((state) =>
+          state.session
+            ? { session: { ...state.session, trolleyId: trolleyId.trim().toUpperCase() } }
+            : state,
+        ),
+      setMode: (mode) => set({ mode }),
+      end: () => set({ session: null, mode: 'local' }),
     }),
     { name: 'smartcart-session' },
   ),

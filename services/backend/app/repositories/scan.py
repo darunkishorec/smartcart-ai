@@ -1,7 +1,7 @@
 import uuid
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.models.scan import ScanEvent
 
@@ -20,3 +20,18 @@ class ScanEventRepository:
         self.db.add(event)
         self.db.flush()
         return event
+
+    def list_recent(
+        self,
+        *,
+        session_id: uuid.UUID | None = None,
+        trolley_id: uuid.UUID | None = None,
+        limit: int = 50,
+    ) -> list[ScanEvent]:
+        query = select(ScanEvent).options(selectinload(ScanEvent.product))
+        if session_id is not None:
+            query = query.where(ScanEvent.shopping_session_id == session_id)
+        if trolley_id is not None:
+            query = query.where(ScanEvent.trolley_id == trolley_id)
+        query = query.order_by(ScanEvent.created_at.desc()).limit(limit)
+        return list(self.db.scalars(query).all())

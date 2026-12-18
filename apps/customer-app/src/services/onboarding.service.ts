@@ -1,6 +1,13 @@
-import { api, customerTokenStore } from './api';
-import { endBackendSession, ensureBackendSession } from './sessionSync.service';
+import { ApiError } from '@smartcart/api-client';
+import { api } from './api';
+import { ensureCustomerIdentity } from './customerAuth.service';
+import {
+  endBackendSession,
+  ensureBackendSession,
+  getLastSessionError,
+} from './sessionSync.service';
 import { useSessionStore } from '../stores/session.store';
+import { useSessionBootStore } from '../stores/sessionBoot.store';
 import { useCustomerStore } from '../stores/customer.store';
 import { useCartStore } from '../stores/cart.store';
 
@@ -8,94 +15,12 @@ import { useCartStore } from '../stores/cart.store';
  * Customer onboarding & session bootstrap (Phase 01.5).
  *
  * Prototype identification flow:
- *   name + Indian mobile → backend guest account (real register/login
- *   when reachable) → backend shopping session → local session + cart.
- *
- * The mobile-derived email (`customer-<mobile>@smartcart.local`) is an
- * internal identifier — it is never displayed. Generated credentials are
- * stored in localStorage like the existing guest-creds flow. This is NOT
- * production authentication: no OTP, no verified phone ownership.
+ *   name + Indian mobile → backend customer account (see
+ *   customerAuth.service.ts) → backend shopping session → local session
+ *   + cart. The mobile-derived email is an internal identifier — never
+ *   displayed. This is NOT production authentication: no OTP, no
+ *   verified phone ownership.
  */
-
-const CREDS_KEY = 'smartcart-customer-creds';
-
-interface CustomerCreds {
-  email: string;
-  password: string;
-}
-
-function loadCreds(): CustomerCreds | null {
-  try {
-    const raw = localStorage.getItem(CREDS_KEY);
-    return raw ? (JSON.parse(raw) as CustomerCreds) : null;
-  } catch {
-    return null;
-  }
-}
-
-function saveCreds(creds: CustomerCreds): void {
-  try {
-    localStorage.setItem(CREDS_KEY, JSON.stringify(creds));
-  } catch {
-    /* storage blocked — session just won't survive reload */
-  }
-}
-
-function newPassword(): string {
-  return `Cst!${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
-}
-
-/**
- * Ensure a backend identity for this customer exists.
- * Order: existing token → stored creds login → register new account.
- * Throws when the backend path fails (caller falls back to local mode).
- */
-async function ensureCustomerIdentity(name: string, mobile: string): Promise<void> {
-  const email = `customer-${mobile}@smartcart.local`;
-
-  try {
-    await api.users.me();
-    return; // already authenticated on this device
-  } catch {
-    /* continue */
-  }
-
-  const stored = loadCreds();
-  if (stored && stored.email === email) {
-    try {
-      const tokens = await api.auth.login({ email, password: stored.password });
-      customerTokenStore.setTokens(tokens);
-      return;
-    } catch {
-      /* stale creds — fall through to register */
-    }
-  }
-
-  const password = stored?.email === email ? stored.password : newPassword();
-  try {
-    const tokens = await api.auth.register({
-      name,
-      email,
-      password,
-      phone: `+91${mobile}`,
-    });
-    customerTokenStore.setTokens(tokens);
-    saveCreds({ email, password });
-  } catch (registerErr) {
-    // Email already registered (e.g. creds lost) — try stored password,
-    // otherwise surface the failure so the caller can go local-only.
-    if (stored) {
-      try {
-        const tokens = await api.auth.login({ email, password: stored.password });
-        customerTokenStore.setTokens(tokens);
-        return;
-      } catch {
-        /* fall through */
-      }
-    }
-    throw registerErr;
-  }
-}
 
 export interface StartShoppingInput {
   name: string;
@@ -115,7 +40,9 @@ export interface StartShoppingResult {
  */
 export async function startShopping(input: StartShoppingInput): Promise<StartShoppingResult> {
   if (useSessionStore.getState().session) {
-    return { mode: 'live' };
+    // Session already active (e.g. restored) — report the real sync state.
+    const sessionId = await ensureBackendSession();
+    return { mode: sessionId ? 'live' : 'local' };
   }
 
   // Local session first so resolveIds() sees the trolley code.
@@ -143,4 +70,95 @@ export async function endShopping(): Promise<void> {
   await endBackendSession();
   useCartStore.getState().clear();
   useSessionStore.getState().end();
+}
+
+// ---------------------------------------------------------------------------
+// Boot-time session restore (lock-screen gate)
+// ---------------------------------------------------------------------------
+
+export type RestoreOutcome = 'live' | 'offline' | 'none';
+
+function isNetworkError(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 0;
+}
+
+/**
+ * Validate a persisted local session against the backend on app launch.
+ *
+ *  - 'live'    → backend session confirmed/restored; cart re-hydrated.
+ *  - 'offline' → backend unreachable; session kept in local prototype mode.
+ *  - 'none'    → no session, or the persisted session failed backend
+ *                validation (expired/invalid auth, missing trolley) — local
+ *                session + cart are cleared and the lock screen shows.
+ *
+ * localStorage is never trusted as proof of an active backend session.
+ */
+export async function restoreShoppingSession(): Promise<RestoreOutcome> {
+  if (!useSessionStore.getState().session) return 'none';
+
+  const customer = useCustomerStore.getState().customer;
+  if (!customer) {
+    // No stored identity to re-authenticate with — force re-onboarding.
+    await endShopping();
+    return 'none';
+  }
+
+  try {
+    await ensureCustomerIdentity(customer.name, customer.mobile);
+  } catch (err) {
+    if (isNetworkError(err)) {
+      useSessionStore.getState().setMode('local');
+      return 'offline';
+    }
+    await endShopping();
+    return 'none';
+  }
+
+  const sessionId = await ensureBackendSession();
+  if (sessionId) {
+    // Adopt the backend session's trolley code if it differs from the
+    // persisted one (e.g. trolley reassigned or code corrected).
+    try {
+      const remote = await api.sessions.get(sessionId);
+      const local = useSessionStore.getState().session;
+      if (remote.trolleyCode && local && remote.trolleyCode !== local.trolleyId) {
+        useSessionStore.getState().setTrolley(remote.trolleyCode);
+      }
+    } catch {
+      /* cosmetic sync only — session itself is valid */
+    }
+    return 'live';
+  }
+
+  if (isNetworkError(getLastSessionError())) {
+    useSessionStore.getState().setMode('local');
+    return 'offline';
+  }
+
+  // Backend reachable but session/auth could not be established.
+  await endShopping();
+  return 'none';
+}
+
+let bootPromise: Promise<RestoreOutcome> | null = null;
+
+/**
+ * Run the boot-time session gate exactly once per app launch.
+ * Idempotent (StrictMode double-mount safe); always flips the boot store
+ * to 'ready' so the UI gate can never hang.
+ */
+export function bootstrapSession(): Promise<RestoreOutcome> {
+  if (!bootPromise) {
+    bootPromise = (async () => {
+      try {
+        return await restoreShoppingSession();
+      } catch {
+        return 'offline' as RestoreOutcome;
+      } finally {
+        useSessionBootStore.getState().setReady();
+        bootPromise = null;
+      }
+    })();
+  }
+  return bootPromise;
 }

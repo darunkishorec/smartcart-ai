@@ -28,7 +28,9 @@ export function WelcomePage() {
 
   const [name, setName] = useState(existing?.name ?? '');
   const [mobile, setMobile] = useState(existing?.mobile ?? '');
-  const [trolleyId, setTrolleyId] = useState('A-102');
+  const [trolleyId, setTrolleyId] = useState(
+    () => import.meta.env.VITE_TROLLEY_ID ?? 'A-102',
+  );
   const [errors, setErrors] = useState<{ name?: string; mobile?: string }>({});
   const [submitting, setSubmitting] = useState(false);
 

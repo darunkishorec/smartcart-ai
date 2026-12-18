@@ -37,6 +37,9 @@ class Trolley(UUIDPrimaryKey, TimestampMixin, Base):
     heading: Mapped[float | None] = mapped_column(Float)
     movement_status: Mapped[str | None] = mapped_column(String(20))
     position_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Reported by the trolley app via /devices/heartbeat (Phase 05).
+    app_version: Mapped[str | None] = mapped_column(String(40))
+    app_version_reported_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     store: Mapped[Store] = relationship(back_populates="trolleys")
     sessions: Mapped[list["ShoppingSession"]] = relationship(back_populates="trolley")

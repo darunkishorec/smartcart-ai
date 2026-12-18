@@ -1,12 +1,14 @@
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Building2, KeyRound, MonitorCog, UserCog } from 'lucide-react';
-import { Badge, Button, Card, Input } from '@smartcart/ui';
+import { Badge, Button, Card, Input, Skeleton } from '@smartcart/ui';
+import type { AdminRole } from '@smartcart/types';
 import { useAuthStore } from '../stores/auth.store';
 import { useThemeStore } from '../stores/theme.store';
 import { useToast } from '../stores/toast.store';
 import { PageHeader } from '../components/PageHeader';
 import { ROLE_DESCRIPTIONS, ROLE_LABELS } from '../lib/roles';
-import { MOCK_USERS } from '@smartcart/mock-data/admin';
+import { api } from '../services/api';
 
 export function SettingsPage() {
   const user = useAuthStore((s) => s.user);
@@ -17,6 +19,21 @@ export function SettingsPage() {
   const [storeName, setStoreName] = useState('FreshMart Downtown');
   const [storeCode, setStoreCode] = useState('FM-001');
   const [saved, setSaved] = useState(false);
+
+  const { data: staffUsers } = useQuery({
+    queryKey: ['admin-users'],
+    queryFn: async () => {
+      const page = await api.users.adminList({ size: 100 });
+      return page.content
+        .filter((u) => (u.roles ?? []).some((r) => r === 'ADMIN' || r === 'STAFF'))
+        .map((u) => ({
+          id: u.id,
+          name: u.name,
+          email: u.email,
+          role: ((u.roles ?? []).includes('ADMIN') ? 'super_admin' : 'staff') as AdminRole,
+        }));
+    },
+  });
 
   return (
     <div className="space-y-6">
@@ -112,7 +129,7 @@ export function SettingsPage() {
             <h2 className="text-sm font-semibold">Roles & access</h2>
           </div>
           <ul className="space-y-2.5">
-            {MOCK_USERS.map((u) => (
+            {(staffUsers ?? []).map((u) => (
               <li key={u.id} className="flex items-center justify-between gap-3 rounded-xl border border-border px-3.5 py-2.5">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">{u.name}</p>
@@ -123,9 +140,14 @@ export function SettingsPage() {
                 </Badge>
               </li>
             ))}
+            {(staffUsers ?? []).length === 0 && (
+              <li className="py-4 text-center text-xs text-muted">
+                <Skeleton className="mx-auto h-10 w-full" />
+              </li>
+            )}
           </ul>
           <p className="mt-3 text-[11px] text-muted">
-            Role management UI is simulated; real RBAC enforcement arrives with Spring Security.
+            Staff accounts are managed via the backend — ADMIN and STAFF roles have console access.
           </p>
         </Card>
       </div>

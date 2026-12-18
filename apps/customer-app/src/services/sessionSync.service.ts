@@ -1,7 +1,9 @@
 import type { CartItem } from '@smartcart/types';
 import { ApiError, toCartSnapshot } from '@smartcart/api-client';
 import { api, customerTokenStore } from './api';
+import { ensureStoredCustomerIdentity } from './customerAuth.service';
 import { useSessionStore } from '../stores/session.store';
+import { useCustomerStore } from '../stores/customer.store';
 import { useScannerDiagnostics } from '../stores/scannerDiagnostics.store';
 
 /**
@@ -26,6 +28,9 @@ const STORE_CODE = 'FM-001'; // seeded demo store (FreshMart Downtown)
 
 let backendSessionId: string | null = null;
 let ensurePromise: Promise<string | null> | null = null;
+/** Last error from ensureBackendSession — lets callers distinguish
+ *  network-offline (ApiError status 0) from invalid/expired sessions. */
+let lastSessionError: unknown = null;
 /** productId → backend cart item UUID, refreshed from GET cart. */
 const itemIdByProduct = new Map<string, string>();
 let cartHydrator: ((items: CartItem[]) => void) | null = null;
@@ -36,6 +41,18 @@ export function registerCartHydrator(fn: (items: CartItem[]) => void) {
 
 export function getBackendSessionId(): string | null {
   return backendSessionId;
+}
+
+export function getLastSessionError(): unknown {
+  return lastSessionError;
+}
+
+/** Drop the cached backend session id (e.g. after a 404 SESSION_NOT_FOUND)
+ *  so the next sync re-resolves auth + active session. */
+export function invalidateBackendSession(): void {
+  backendSessionId = null;
+  itemIdByProduct.clear();
+  useScannerDiagnostics.getState().set({ sessionId: null, sessionMode: 'none' });
 }
 
 function loadGuestCreds(): GuestCreds | null {
@@ -55,13 +72,21 @@ function saveGuestCreds(creds: GuestCreds) {
   }
 }
 
-/** Ensure a JWT exists: reuse stored session, else login/register a guest. */
+/** Ensure a JWT exists: reuse stored session, else re-auth the onboarded
+ *  customer, else login/register a guest (guest-only usage). */
 async function ensureAuth(): Promise<void> {
   try {
     await api.users.me();
     return;
   } catch {
     /* not authenticated — continue */
+  }
+
+  // An onboarded customer must re-bind to THEIR account — falling back to
+  // a throwaway guest here would attach the cart to the wrong identity.
+  if (useCustomerStore.getState().customer) {
+    await ensureStoredCustomerIdentity();
+    return;
   }
 
   const stored = loadGuestCreds();
@@ -113,7 +138,9 @@ export function ensureBackendSession(): Promise<string | null> {
         await ensureAuth();
         const ids = await resolveIds();
         if (!ids) {
-          useScannerDiagnostics.getState().set({ sessionError: 'Store/trolley resolution failed' });
+          lastSessionError = new ApiError(404, 'STORE_TROLLEY_UNRESOLVED', 'Store/trolley resolution failed');
+          useScannerDiagnostics.getState().set({ sessionError: 'Store/trolley resolution failed', sessionMode: 'local' });
+          useSessionStore.getState().setMode('local');
           return null;
         }
         let sessionId: string | null = null;
@@ -128,15 +155,20 @@ export function ensureBackendSession(): Promise<string | null> {
           sessionId = started.id;
         }
         backendSessionId = sessionId;
-        useScannerDiagnostics.getState().set({ sessionId, sessionError: null });
+        lastSessionError = null;
+        useSessionStore.getState().setMode('live');
+        useScannerDiagnostics.getState().set({ sessionId, sessionError: null, sessionMode: 'live' });
         void import('./realtime.service')
           .then((m) => m.connectSessionRealtime(sessionId))
           .catch(() => {});
         await refreshCart();
         return sessionId;
       } catch (err) {
+        lastSessionError = err;
+        useSessionStore.getState().setMode('local');
         useScannerDiagnostics.getState().set({
           sessionError: err instanceof Error ? err.message : 'Backend session unavailable',
+          sessionMode: 'local',
         });
         return null;
       } finally {
@@ -154,7 +186,7 @@ export async function endBackendSession(): Promise<void> {
     .then((m) => m.disconnectRealtime())
     .catch(() => {});
   backendSessionId = null;
-  useScannerDiagnostics.getState().set({ sessionId: null, sessionError: null });
+  useScannerDiagnostics.getState().set({ sessionId: null, sessionError: null, sessionMode: 'none' });
   itemIdByProduct.clear();
   if (!sessionId) return;
   try {

@@ -155,6 +155,22 @@ class ShoppingService:
         if inventory is None or inventory.available_quantity < quantity:
             raise APIException(status_code=409, code="INSUFFICIENT_STOCK", message="Insufficient stock")
 
+    def _touch_trolley(self, session: ShoppingSession) -> None:
+        """Mark the trolley as recently seen (drives admin online detection)."""
+        if session.trolley is not None:
+            session.trolley.last_seen_at = datetime.now(timezone.utc)
+
+    def _emit_session_event(self, session: ShoppingSession, event: str) -> None:
+        ws_manager.emit_admin(
+            event,
+            {
+                "sessionId": str(session.id),
+                "trolleyId": str(session.trolley_id),
+                "trolleyCode": session.trolley.trolley_code if session.trolley else None,
+                "customerId": str(session.customer_id) if session.customer_id else None,
+            },
+        )
+
     def _emit_cart(self, session_id: uuid.UUID) -> None:
         cart = self.sessions.get_cart(session_id)
         if cart is not None:
@@ -186,6 +202,7 @@ class ShoppingService:
         self.db.commit()
         session = self.sessions.get_session(session.id)
         assert session is not None
+        self._emit_session_event(session, "session_created")
         return _session_response(session)
 
     def active_session(self, user: User) -> SessionResponse:
@@ -207,6 +224,7 @@ class ShoppingService:
             if session.trolley is not None:
                 session.trolley.status = "AVAILABLE"
             self.db.commit()
+            self._emit_session_event(session, "session_ended")
         session = self.sessions.get_session(session.id)
         assert session is not None
         return _session_response(session)
@@ -231,11 +249,16 @@ class ShoppingService:
             self.db.add(CartItem(cart_id=cart.id, product_id=req.product_id, quantity=req.quantity))
         else:
             existing.quantity = new_quantity
+        self._touch_trolley(session)
         self.db.commit()
         cart = self.sessions.get_cart(session.id)
         assert cart is not None
         response = _cart_response(cart)
         ws_manager.emit(str(session.id), "product_added", {"productId": str(req.product_id), "quantity": req.quantity})
+        ws_manager.emit_admin(
+            "cart_item_added",
+            {"sessionId": str(session.id), "trolleyId": str(session.trolley_id), "productId": str(req.product_id), "quantity": req.quantity},
+        )
         self._emit_cart(session.id)
         return response
 
@@ -260,19 +283,27 @@ class ShoppingService:
             raise APIException(status_code=404, code="PRODUCT_NOT_FOUND", message="Product not found")
         self._ensure_purchasable(session, product, req.quantity)
         item.quantity = req.quantity
+        self._touch_trolley(session)
         self.db.commit()
         cart = self.sessions.get_cart(session.id)
         assert cart is not None
+        ws_manager.emit_admin(
+            "cart_item_updated",
+            {"sessionId": str(session.id), "trolleyId": str(session.trolley_id), "cartItemId": str(item.id), "productId": str(item.product_id), "quantity": req.quantity},
+        )
         self._emit_cart(session.id)
         return _cart_response(cart)
 
     def remove_item(self, user: User, item_id: uuid.UUID) -> CartResponse:
         session, cart, item = self._item_context(user, item_id)
         self._active_cart(session)
+        removed = {"sessionId": str(session.id), "trolleyId": str(session.trolley_id), "cartItemId": str(item.id), "productId": str(item.product_id), "quantity": item.quantity}
+        self._touch_trolley(session)
         self.db.delete(item)
         self.db.commit()
         cart = self.sessions.get_cart(session.id)
         assert cart is not None
+        ws_manager.emit_admin("cart_item_removed", removed)
         self._emit_cart(session.id)
         return _cart_response(cart)
 
@@ -321,6 +352,7 @@ class ShoppingService:
                 inventory.available_quantity -= item.quantity
         order.subtotal = subtotal
         order.total = subtotal
+        self._touch_trolley(session)
         self.db.add(order)
         session.status = "COMPLETED"
         session.ended_at = datetime.now(timezone.utc)
@@ -336,6 +368,7 @@ class ShoppingService:
         response = _order_response(order)
         ws_manager.emit(str(session.id), "checkout_completed", response.model_dump(by_alias=True, mode="json"))
         ws_manager.emit(str(session.id), "bill_updated", {"orderId": str(order.id), "totalMinor": response.total_minor})
+        self._emit_session_event(session, "session_ended")
         return response
 
     def list_orders(self, user: User, *, page: int = 1, size: int = 20) -> Page[OrderResponse]:

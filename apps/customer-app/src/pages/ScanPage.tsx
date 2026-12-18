@@ -160,7 +160,11 @@ export function ScanPage() {
           <span>Last barcode: <b className="text-foreground">{diag.lastBarcode ?? '—'}</b></span>
           <span>Format: <b className="text-foreground">{diag.lastFormat ?? '—'}</b></span>
           <span>API: <b className="text-foreground">{diag.lastApiStatus ?? '—'}</b></span>
-          <span>Session: <b className="text-foreground">{diag.sessionId ? 'active' : 'none'}</b></span>
+          <span>Session: <b className="text-foreground">
+            {diag.sessionMode === 'live' && diag.sessionId
+              ? `live · ${diag.sessionId.slice(0, 8)}`
+              : diag.sessionMode}
+          </b></span>
           <span>Session error: <b className="text-foreground">{diag.sessionError ?? '—'}</b></span>
           <span>WebSocket: <b className="text-foreground">{diag.wsStatus}</b></span>
         </div>

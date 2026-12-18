@@ -1,8 +1,17 @@
 import type {
+  AdminCustomerResponse,
+  AdminMonitoringResponse,
+  AdminOrderResponse,
+  AdminStatsResponse,
+  AdminTrolleyResponse,
   ApiEnvelope,
   CartResponse,
   CategoryRequest,
   CategoryResponse,
+  DeploymentCreateRequest,
+  DeploymentResponse,
+  DeviceHeartbeatRequest,
+  DeviceHeartbeatResponse,
   InventoryAdjustmentRequest,
   InventoryRequest,
   InventoryResponse,
@@ -17,6 +26,9 @@ import type {
   ScanEventRequest,
   ScanEventResponse,
   SessionResponse,
+  SoftwareReleaseRequest,
+  SoftwareReleaseResponse,
+  SoftwareReleaseUpdateRequest,
   StartSessionRequest,
   StoreResponse,
   TokenResponse,
@@ -389,7 +401,7 @@ export class SmartCartApi {
     get: (id: string, signal?: AbortSignal) =>
       this.http.get<OrderResponse>(`/orders/${id}`, undefined, signal),
     adminList: (params: { page?: number; size?: number }, signal?: AbortSignal) =>
-      this.http.get<Page<OrderResponse>>('/admin/orders', params, signal),
+      this.http.get<Page<AdminOrderResponse>>('/admin/orders', params, signal),
     checkout: (sessionId: string, signal?: AbortSignal) =>
       this.http.post<OrderResponse>(`/sessions/${sessionId}/checkout`, {}, signal),
   };
@@ -438,6 +450,50 @@ export class SmartCartApi {
       this.http.post<LayoutViewResponse>(`/admin/layouts/${layoutId}/publish`, {}, signal),
     unpublish: (layoutId: string, signal?: AbortSignal) =>
       this.http.post<LayoutViewResponse>(`/admin/layouts/${layoutId}/unpublish`, {}, signal),
+  };
+
+  // -- admin operations -------------------------------------------------------
+  admin = {
+    stats: (signal?: AbortSignal) =>
+      this.http.get<AdminStatsResponse>('/admin/stats', undefined, signal),
+    trolleys: (params: { storeId?: string; page?: number; size?: number }, signal?: AbortSignal) =>
+      this.http.get<Page<AdminTrolleyResponse>>('/admin/trolleys', params, signal),
+    monitoring: (trolleyId: string, signal?: AbortSignal) =>
+      this.http.get<AdminMonitoringResponse>(`/admin/trolleys/${trolleyId}/monitoring`, undefined, signal),
+    customers: (params: { page?: number; size?: number }, signal?: AbortSignal) =>
+      this.http.get<Page<AdminCustomerResponse>>('/admin/customers', params, signal),
+    order: (id: string, signal?: AbortSignal) =>
+      this.http.get<AdminOrderResponse>(`/admin/orders/${id}`, undefined, signal),
+    releases: {
+      list: (params: { page?: number; size?: number }, signal?: AbortSignal) =>
+        this.http.get<Page<SoftwareReleaseResponse>>('/admin/releases', params, signal),
+      create: (req: SoftwareReleaseRequest, signal?: AbortSignal) =>
+        this.http.post<SoftwareReleaseResponse>('/admin/releases', req, signal),
+      update: (id: string, req: SoftwareReleaseUpdateRequest, signal?: AbortSignal) =>
+        this.http.put<SoftwareReleaseResponse>(`/admin/releases/${id}`, req, signal),
+      publish: (id: string, signal?: AbortSignal) =>
+        this.http.post<SoftwareReleaseResponse>(`/admin/releases/${id}/publish`, {}, signal),
+      rollback: (releaseId: string, signal?: AbortSignal) =>
+        this.http.post<{ rolledBack: string; redeployedTo?: string; devices: number }>(
+          '/admin/releases/rollback',
+          { releaseId },
+          signal,
+        ),
+    },
+    deployments: {
+      list: (
+        params: { releaseId?: string; trolleyId?: string; status?: string; page?: number; size?: number },
+        signal?: AbortSignal,
+      ) => this.http.get<Page<DeploymentResponse>>('/admin/deployments', params, signal),
+      create: (req: DeploymentCreateRequest, signal?: AbortSignal) =>
+        this.http.post<DeploymentResponse[]>('/admin/deployments', req, signal),
+    },
+  };
+
+  // -- devices -----------------------------------------------------------------
+  devices = {
+    heartbeat: (req: DeviceHeartbeatRequest, signal?: AbortSignal) =>
+      this.http.post<DeviceHeartbeatResponse>('/devices/heartbeat', req, signal),
   };
 
   // -- ai ----------------------------------------------------------------------

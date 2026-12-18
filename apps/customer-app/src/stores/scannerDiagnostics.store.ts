@@ -3,6 +3,7 @@ import { create } from 'zustand';
 export type CameraDiagStatus = 'idle' | 'starting' | 'scanning' | 'stopped' | 'error';
 export type DecoderDiagStatus = 'idle' | 'active' | 'error';
 export type WebSocketDiagStatus = 'idle' | 'connecting' | 'open' | 'closed' | 'error';
+export type SessionModeDiag = 'live' | 'local' | 'none';
 
 interface ScannerDiagnosticsState {
   camera: CameraDiagStatus;
@@ -15,6 +16,7 @@ interface ScannerDiagnosticsState {
   lastApiError: string | null;
   lastScanError: string | null;
   sessionId: string | null;
+  sessionMode: SessionModeDiag;
   sessionError: string | null;
   framesProcessed: number;
   lastFrameAt: number | null;
@@ -35,6 +37,7 @@ const initial = {
   lastApiError: null,
   lastScanError: null,
   sessionId: null,
+  sessionMode: 'none' as SessionModeDiag,
   sessionError: null,
   framesProcessed: 0,
   lastFrameAt: null,

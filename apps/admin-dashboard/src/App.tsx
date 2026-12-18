@@ -25,6 +25,12 @@ const CustomersPage = lazy(() =>
 const TrolleysPage = lazy(() =>
   import('./pages/TrolleysPage').then((m) => ({ default: m.TrolleysPage })),
 );
+const TrolleyDetailPage = lazy(() =>
+  import('./pages/TrolleyDetailPage').then((m) => ({ default: m.TrolleyDetailPage })),
+);
+const UpdatesPage = lazy(() =>
+  import('./pages/UpdatesPage').then((m) => ({ default: m.UpdatesPage })),
+);
 const LayoutsPage = lazy(() =>
   import('./pages/LayoutsPage').then((m) => ({ default: m.LayoutsPage })),
 );
@@ -77,6 +83,8 @@ export default function App() {
             <Route path="orders" element={lazyRoute(<OrdersPage />)} />
             <Route path="customers" element={lazyRoute(<CustomersPage />)} />
             <Route path="trolleys" element={lazyRoute(<TrolleysPage />)} />
+            <Route path="trolleys/:id" element={lazyRoute(<TrolleyDetailPage />)} />
+            <Route path="updates" element={lazyRoute(<UpdatesPage />)} />
             <Route path="layouts" element={lazyRoute(<LayoutsPage />)} />
             <Route path="verify" element={lazyRoute(<VerifyPage />)} />
             <Route path="insights" element={lazyRoute(<InsightsPage />)} />

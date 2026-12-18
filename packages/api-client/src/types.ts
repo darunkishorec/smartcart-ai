@@ -441,3 +441,225 @@ export interface AssistantChatResponse {
   reply: string;
   model?: string;
 }
+
+// ---------------------------------------------------------------------------
+// Admin operations (live monitoring)
+// ---------------------------------------------------------------------------
+
+export interface AdminSessionInfo {
+  id: string;
+  customerId?: string;
+  customerName?: string;
+  customerPhoneMasked?: string;
+  cartItemCount: number;
+  cartSubtotalMinor: number;
+  startedAt?: string;
+  realtimeConnected: boolean;
+}
+
+export interface AdminTrolleyResponse {
+  id: string;
+  trolleyCode: string;
+  storeId?: string;
+  storeName?: string;
+  status: string;
+  hardwareIdentifier?: string;
+  lastSeenAt?: string;
+  positionX?: number;
+  positionY?: number;
+  positionZ?: number;
+  heading?: number;
+  movementStatus?: string;
+  positionUpdatedAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  activeSession?: AdminSessionInfo | null;
+}
+
+export interface RevenueDay {
+  date: string;
+  revenueMinor: number;
+  orders: number;
+}
+
+export interface TopProduct {
+  name: string;
+  quantity: number;
+}
+
+export interface AdminStatsResponse {
+  trolleysTotal: number;
+  trolleysInUse: number;
+  trolleysAvailable: number;
+  trolleysOffline: number;
+  trolleysMaintenance: number;
+  activeSessions: number;
+  customersShopping: number;
+  ordersToday: number;
+  revenueTodayMinor: number;
+  revenueLast7Days: RevenueDay[];
+  lowStockItems: number;
+  topProducts: TopProduct[];
+}
+
+export interface AdminOrderItemResponse {
+  id: string;
+  productId?: string;
+  productName: string;
+  unitPrice: string;
+  quantity: number;
+  lineTotal: string;
+  unitPriceMinor: number;
+  lineTotalMinor: number;
+}
+
+export interface AdminOrderResponse {
+  id: string;
+  orderNumber: string;
+  sessionId?: string;
+  trolleyCode?: string;
+  customerId?: string;
+  customerName?: string;
+  storeId?: string;
+  storeName?: string;
+  subtotal: string;
+  discount: string;
+  tax: string;
+  total: string;
+  subtotalMinor: number;
+  taxMinor: number;
+  totalMinor: number;
+  currency: string;
+  status: string;
+  items: AdminOrderItemResponse[];
+  createdAt: string;
+}
+
+export interface AdminCustomerResponse {
+  id: string;
+  name: string;
+  email: string;
+  phoneMasked?: string;
+  accountStatus: string;
+  roles: string[];
+  ordersCount: number;
+  totalSpentMinor: number;
+  lastOrderAt?: string;
+  createdAt?: string;
+}
+
+export interface AdminScanEventResponse {
+  id: string;
+  barcode: string;
+  status: string;
+  productName?: string;
+  productBarcode?: string;
+  createdAt: string;
+}
+
+export interface AdminMonitoringResponse {
+  trolley: AdminTrolleyResponse;
+  session?: AdminSessionInfo | null;
+  cart?: CartResponse | null;
+  recentScans: AdminScanEventResponse[];
+  online: boolean;
+  apiReachable: boolean;
+}
+
+// -- software releases & device updates (Phase 05) ----------------------------
+
+export type ReleaseStatus = 'DRAFT' | 'PUBLISHED' | 'ROLLED_BACK' | 'DEPRECATED';
+export type DeploymentStatus =
+  | 'PENDING'
+  | 'NOTIFIED'
+  | 'DOWNLOADING'
+  | 'INSTALLED'
+  | 'FAILED'
+  | 'ROLLED_BACK';
+
+export interface SoftwareReleaseRequest {
+  version: string;
+  channel?: string;
+  releaseNotes?: string;
+  artifactUrl: string;
+  artifactSha256: string;
+  artifactSignature?: string;
+  minAppVersion?: string;
+}
+
+export interface SoftwareReleaseUpdateRequest {
+  releaseNotes?: string;
+  artifactUrl?: string;
+  artifactSha256?: string;
+  artifactSignature?: string;
+  channel?: string;
+}
+
+export interface SoftwareReleaseResponse {
+  id: string;
+  version: string;
+  channel: string;
+  releaseNotes?: string;
+  artifactUrl: string;
+  artifactSha256: string;
+  artifactSignature?: string;
+  minAppVersion?: string;
+  status: ReleaseStatus | string;
+  createdBy?: string;
+  publishedAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  deploymentCount: number;
+  installedCount: number;
+  failedCount: number;
+}
+
+export interface DeploymentCreateRequest {
+  releaseId: string;
+  trolleyIds?: string[];
+  storeId?: string;
+  allTrolleys?: boolean;
+}
+
+export interface DeploymentResponse {
+  id: string;
+  releaseId: string;
+  releaseVersion: string;
+  trolleyId: string;
+  trolleyCode: string;
+  status: DeploymentStatus | string;
+  lastError?: string;
+  attempts: number;
+  notifiedAt?: string;
+  acknowledgedAt?: string;
+  installedAt?: string;
+  createdAt?: string;
+}
+
+export interface DeviceUpdateInfo {
+  available: boolean;
+  deploymentId?: string;
+  version?: string;
+  releaseNotes?: string;
+  artifactUrl?: string;
+  artifactSha256?: string;
+  artifactSignature?: string;
+  mandatory: boolean;
+}
+
+export interface DeviceHeartbeatRequest {
+  trolleyCode: string;
+  appVersion: string;
+  platform?: string;
+  storeCode?: string;
+  deploymentId?: string;
+  updateStatus?: 'DOWNLOADING' | 'INSTALLED' | 'FAILED';
+  updateError?: string;
+}
+
+export interface DeviceHeartbeatResponse {
+  trolleyId: string;
+  trolleyCode: string;
+  serverTime: string;
+  update: DeviceUpdateInfo;
+}

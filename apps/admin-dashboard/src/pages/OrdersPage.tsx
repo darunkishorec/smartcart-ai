@@ -6,6 +6,7 @@ import type { Order } from '@smartcart/types';
 import { adminService } from '../services/admin.service';
 import { useAdminData } from '../stores/admin.data.store';
 import { PageHeader } from '../components/PageHeader';
+import { PageErrorState } from '../components/PageErrorState';
 import { StatusBadge } from '../components/StatusBadge';
 import { DataTable, Td } from '../components/DataTable';
 import { formatDateTime, formatPrice } from '../lib/format';
@@ -13,9 +14,10 @@ import { formatDateTime, formatPrice } from '../lib/format';
 const STATUS_FILTERS = ['all', 'paid', 'pending', 'verified_exit', 'payment_failed', 'voided'] as const;
 
 export function OrdersPage() {
-  const { data: orders, isLoading } = useQuery({
+  const { data: orders, isLoading, isError, refetch } = useQuery({
     queryKey: ['orders'],
     queryFn: () => adminService.orders(),
+    refetchInterval: 15_000,
   });
   const products = useAdminData((s) => s.products);
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -49,7 +51,9 @@ export function OrdersPage() {
         ))}
       </div>
 
-      {isLoading ? (
+      {isError ? (
+        <PageErrorState onRetry={() => void refetch()} message="Could not load orders." />
+      ) : isLoading ? (
         <div className="space-y-2">
           {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-14" />)}
         </div>
@@ -63,7 +67,7 @@ export function OrdersPage() {
             >
               <Td className="font-medium">{o.orderNumber}</Td>
               <Td className="text-muted">{o.trolleyId}</Td>
-              <Td className="font-mono text-xs text-muted">{o.sessionId.slice(0, 8)}</Td>
+              <Td className="font-mono text-xs text-muted">{o.sessionId ? o.sessionId.slice(0, 8) : '—'}</Td>
               <Td className="tabular-nums">{o.items.reduce((s, i) => s + i.quantity, 0)}</Td>
               <Td className="font-medium tabular-nums">{formatPrice(o.totalMinor)}</Td>
               <Td><StatusBadge status={o.status} /></Td>
@@ -109,7 +113,7 @@ function OrderDetailDialog({
               {order.items.map((i) => (
                 <li key={i.productId} className="flex items-center justify-between px-4 py-2.5 text-sm">
                   <span>
-                    <span className="font-medium">{productName(i.productId)}</span>
+                    <span className="font-medium">{i.productName ?? productName(i.productId)}</span>
                     <span className="ml-2 text-xs text-muted">× {i.quantity}</span>
                   </span>
                   <span className="tabular-nums">{formatPrice(i.unitPriceMinor * i.quantity)}</span>
@@ -124,7 +128,7 @@ function OrderDetailDialog({
               <span className="tabular-nums">{formatPrice(order.subtotalMinor)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted">Tax (5% demo)</span>
+              <span className="text-muted">Tax</span>
               <span className="tabular-nums">{formatPrice(order.taxMinor)}</span>
             </div>
             <div className="flex justify-between border-t border-border pt-2 font-semibold">

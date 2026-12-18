@@ -1,8 +1,12 @@
 import type { Product } from '@smartcart/types';
-import { toProduct } from '@smartcart/api-client';
+import { ApiError, toProduct } from '@smartcart/api-client';
 import { api } from './api';
 import { catalogService } from './catalog.service';
-import { getBackendSessionId } from './sessionSync.service';
+import {
+  ensureBackendSession,
+  getBackendSessionId,
+  invalidateBackendSession,
+} from './sessionSync.service';
 import { enqueueScanEvent, initOfflineSync } from './offlineQueue.service';
 import { useScannerDiagnostics } from '../stores/scannerDiagnostics.store';
 
@@ -31,6 +35,17 @@ function nextEventId(): string {
   return `scan-${Date.now()}-${scanCounter}`;
 }
 
+function submitScanEvent(code: string, eventId: string) {
+  return api.scanner.submitEvent({
+    eventId,
+    barcode: code,
+    frameConfirmations: 2,
+    // Backend schema alias is `sessionId` — `shoppingSessionId` is ignored.
+    sessionId: getBackendSessionId() ?? undefined,
+    payload: { source: 'customer-app' },
+  });
+}
+
 export async function scanBarcode(rawCode: string): Promise<ScanResult> {
   const code = rawCode.trim();
   const eventId = nextEventId();
@@ -46,13 +61,20 @@ export async function scanBarcode(rawCode: string): Promise<ScanResult> {
   });
 
   try {
-    const res = await api.scanner.submitEvent({
-      eventId,
-      barcode: code,
-      frameConfirmations: 2,
-      shoppingSessionId: getBackendSessionId() ?? undefined,
-      payload: { source: 'customer-app' },
-    });
+    let res;
+    try {
+      res = await submitScanEvent(code, eventId);
+    } catch (err) {
+      // Stale/expired backend session — drop the cached id, re-resolve
+      // auth + active session once, then retry the scan.
+      if (err instanceof ApiError && err.status === 404 && err.code === 'SESSION_NOT_FOUND') {
+        invalidateBackendSession();
+        await ensureBackendSession();
+        res = await submitScanEvent(code, eventId);
+      } else {
+        throw err;
+      }
+    }
     useScannerDiagnostics.getState().set({ lastApiStatus: res.status, lastApiError: null });
     if (res.status === 'PRODUCT_FOUND' && res.product) {
       return { product: toProduct(res.product), status: res.status, eventId, backend: true };
@@ -60,7 +82,16 @@ export async function scanBarcode(rawCode: string): Promise<ScanResult> {
     // Backend is authoritative for unknown/invalid payloads — do not fall back
     // to mock data for a barcode the server explicitly rejected.
     return { product: null, status: res.status, eventId, backend: true };
-  } catch {
+  } catch (err) {
+    if (err instanceof ApiError && err.status !== 0) {
+      // Backend reachable and rejected the event — report the real status
+      // instead of masking it as a network failure.
+      useScannerDiagnostics.getState().set({
+        lastApiStatus: `HTTP_${err.status}`,
+        lastApiError: `${err.code}: ${err.message}`,
+      });
+      return { product: null, status: err.code, eventId, backend: true };
+    }
     useScannerDiagnostics.getState().set({
       lastApiStatus: 'NETWORK_ERROR',
       lastApiError: 'Backend unreachable — queued for offline replay',

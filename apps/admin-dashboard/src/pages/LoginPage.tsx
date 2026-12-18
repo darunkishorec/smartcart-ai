@@ -2,29 +2,23 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { ShieldCheck } from 'lucide-react';
 import { Button, Input } from '@smartcart/ui';
-import { useAuthStore, DEMO_PASSWORD } from '../stores/auth.store';
-import { MOCK_USERS } from '@smartcart/mock-data/admin';
+import { useAuthStore } from '../stores/auth.store';
 
 export function LoginPage() {
   const login = useAuthStore((s) => s.login);
   const [email, setEmail] = useState('admin@smartcart.demo');
-  const [password, setPassword] = useState(DEMO_PASSWORD);
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError(null);
-    // Simulated auth round-trip.
-    setTimeout(() => {
-      if (login(email, password)) {
-        setBusy(false);
-      } else {
-        setError('Invalid credentials. Use a demo account below.');
-        setBusy(false);
-      }
-    }, 400);
+    const result = await login(email, password);
+    setBusy(false);
+    if (!result.ok) setError(result.error ?? 'Invalid credentials.');
   };
 
   return (
@@ -49,7 +43,7 @@ export function LoginPage() {
         >
           <h2 className="text-sm font-semibold">Sign in</h2>
           <p className="mb-4 mt-0.5 text-xs text-muted">
-            Demo mode — credentials are simulated until backend auth ships.
+            Secured by the SmartCart backend — ADMIN or STAFF roles only.
           </p>
 
           <label className="mb-1.5 block text-xs font-medium text-muted">Email</label>
@@ -59,6 +53,7 @@ export function LoginPage() {
             onChange={(e) => setEmail(e.target.value)}
             className="mb-3"
             autoComplete="email"
+            required
           />
 
           <label className="mb-1.5 block text-xs font-medium text-muted">Password</label>
@@ -68,6 +63,7 @@ export function LoginPage() {
             onChange={(e) => setPassword(e.target.value)}
             className="mb-4"
             autoComplete="current-password"
+            required
           />
 
           {error && (
@@ -80,22 +76,9 @@ export function LoginPage() {
             {busy ? 'Signing in…' : 'Sign in'}
           </Button>
 
-          <div className="mt-5 rounded-xl bg-muted-surface p-3">
-            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
-              Demo accounts
-            </p>
-            <ul className="space-y-1 text-[11px] text-muted">
-              {MOCK_USERS.map((u) => (
-                <li key={u.id} className="flex justify-between gap-2">
-                  <span className="truncate">{u.email}</span>
-                  <span className="shrink-0 font-medium text-foreground">
-                    {u.role.replace('_', ' ')}
-                  </span>
-                </li>
-              ))}
-              <li className="pt-1 text-center text-muted-subtle">password: {DEMO_PASSWORD}</li>
-            </ul>
-          </div>
+          <p className="mt-4 text-center text-[11px] text-muted-subtle">
+            Dev seed account: admin@smartcart.demo
+          </p>
         </form>
       </motion.div>
     </div>

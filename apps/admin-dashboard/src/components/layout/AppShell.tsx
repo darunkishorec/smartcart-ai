@@ -1,7 +1,7 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { X } from 'lucide-react';
+import { Loader2, X } from 'lucide-react';
 import { NAV_GROUPS } from '../../lib/nav';
 import { useAuthStore } from '../../stores/auth.store';
 import { Header } from './Header';
@@ -11,11 +11,27 @@ import { cn } from '@smartcart/ui';
 
 export function AppShell() {
   const user = useAuthStore((s) => s.user);
+  const authStatus = useAuthStore((s) => s.status);
+  const restore = useAuthStore((s) => s.restore);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const location = useLocation();
 
   // Close mobile nav on route change.
   useEffect(() => setMobileNavOpen(false), [location.pathname]);
+
+  // Re-validate a persisted session against the backend once per launch.
+  useEffect(() => {
+    void restore();
+  }, [restore]);
+
+  if (authStatus !== 'ready') {
+    return (
+      <div className="flex h-dvh flex-col items-center justify-center gap-3 bg-background">
+        <Loader2 className="h-6 w-6 animate-spin text-muted" />
+        <p className="text-sm text-muted">Verifying session…</p>
+      </div>
+    );
+  }
 
   if (!user) return <LoginPage />;
 
@@ -140,8 +156,8 @@ function EnvironmentBadge() {
     <div className="rounded-xl bg-muted-surface px-3 py-2.5">
       <p className="text-[11px] font-medium text-muted">Environment</p>
       <p className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold">
-        <span className="h-1.5 w-1.5 rounded-full bg-warning" />
-        Demo data — pre-backend
+        <span className="h-1.5 w-1.5 rounded-full bg-success" />
+        Live backend
       </p>
     </div>
   );

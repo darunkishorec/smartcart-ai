@@ -82,6 +82,41 @@ class ShoppingRepository:
         )
         return list(self.db.scalars(stmt).all()), total
 
+    def list_orders(self, *, page: int, size: int) -> tuple[list[Order], int]:
+        """All orders across customers (admin view), newest first."""
+        from sqlalchemy import func
+
+        total = self.db.scalar(select(func.count()).select_from(Order)) or 0
+        stmt = (
+            select(Order)
+            .options(
+                selectinload(Order.items),
+                selectinload(Order.store),
+                selectinload(Order.customer),
+                selectinload(Order.session).selectinload(ShoppingSession.trolley),
+            )
+            .order_by(Order.created_at.desc())
+            .offset((page - 1) * size)
+            .limit(size)
+        )
+        return list(self.db.scalars(stmt).all()), total
+
+    def list_active_sessions(self) -> list[ShoppingSession]:
+        stmt = (
+            select(ShoppingSession)
+            .options(
+                selectinload(ShoppingSession.trolley),
+                selectinload(ShoppingSession.store),
+                selectinload(ShoppingSession.customer),
+                selectinload(ShoppingSession.cart)
+                .selectinload(ShoppingCart.items)
+                .selectinload(CartItem.product),
+            )
+            .where(ShoppingSession.status == "ACTIVE")
+            .order_by(ShoppingSession.started_at.desc())
+        )
+        return list(self.db.scalars(stmt).all())
+
     def create_session(self, session: ShoppingSession, cart: ShoppingCart) -> ShoppingSession:
         self.db.add(session)
         self.db.flush()

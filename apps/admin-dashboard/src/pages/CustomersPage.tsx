@@ -47,7 +47,7 @@ export function CustomersPage() {
                   </div>
                   <div>
                     <p className="font-medium">{c.name}</p>
-                    <p className="text-xs text-muted">{c.id}</p>
+                    <p className="text-xs text-muted">{c.email ?? c.id}</p>
                   </div>
                 </div>
               </Td>
@@ -62,7 +62,7 @@ export function CustomersPage() {
               </Td>
               <Td className="tabular-nums">{c.visits}</Td>
               <Td className="font-medium tabular-nums">{formatPrice(c.totalSpentMinor)}</Td>
-              <Td className="text-muted">{formatDate(c.lastVisitAt)}</Td>
+              <Td className="text-muted">{c.lastVisitAt ? formatDate(c.lastVisitAt) : '—'}</Td>
             </tr>
           ))}
         </DataTable>

@@ -211,6 +211,7 @@ export interface AdminUser {
 export interface StoreCustomer {
   id: string;
   name: string;
+  email?: string;
   /** Loyalty/member identifier, if enrolled. */
   memberId?: string;
   visits: number;
@@ -231,6 +232,12 @@ export interface Trolley {
   trolleyIdCode: string; // e.g. "A-102" shown to customers
   batteryPct?: number;
   lastSeenAt: string;
+  /** Live session summary (backend-enriched admin view). */
+  sessionCustomer?: string;
+  sessionCartCount?: number;
+  sessionCartTotalMinor?: number;
+  /** True when the trolley holds an open realtime socket. */
+  realtimeConnected?: boolean;
 }
 
 export interface InventoryItem {

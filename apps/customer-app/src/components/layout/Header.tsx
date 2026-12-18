@@ -12,6 +12,7 @@ import { endShopping } from '../../services/onboarding.service';
 export function Header() {
   const setCartDrawerOpen = useUiStore((s) => s.setCartDrawerOpen);
   const session = useSessionStore((s) => s.session);
+  const mode = useSessionStore((s) => s.mode);
   const customer = useCustomerStore((s) => s.customer);
   const cartItems = useCartStore((s) => s.items);
   const { itemCount } = cartTotals(cartItems);
@@ -50,9 +51,9 @@ export function Header() {
           <p className="text-sm font-semibold leading-tight">{STORE_INFO.name}</p>
           <p className="text-xs text-muted">{STORE_INFO.branch}</p>
         </div>
-        <Badge variant="success" className="gap-1.5">
-          <span className="h-1.5 w-1.5 rounded-full bg-success" />
-          Trolley {trolleyId} · Active
+        <Badge variant={mode === 'live' ? 'success' : 'warning'} className="gap-1.5">
+          <span className={`h-1.5 w-1.5 rounded-full ${mode === 'live' ? 'bg-success' : 'bg-warning'}`} />
+          Trolley {trolleyId} · {mode === 'live' ? 'Active' : 'Offline'}
         </Badge>
         {firstName && (
           <span className="flex items-center gap-1.5 text-xs font-medium text-muted">
