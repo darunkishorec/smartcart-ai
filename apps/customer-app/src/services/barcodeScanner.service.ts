@@ -1,6 +1,7 @@
-import { BrowserQRCodeReader, type IScannerControls } from '@zxing/browser';
+import { BrowserMultiFormatReader, type IScannerControls } from '@zxing/browser';
 import { BarcodeFormat, DecodeHintType } from '@zxing/library';
 import { ScanArbiter } from '../lib/barcode/scanArbiter';
+import { useScannerDiagnostics } from '../stores/scannerDiagnostics.store';
 
 /**
  * BarcodeScannerService — wraps ZXing browser decoding into a managed,
@@ -22,8 +23,6 @@ export interface BarcodeScannerOptions {
   onError?: (error: unknown) => void;
   /** Called when the camera track ends or is muted mid-scan. */
   onDisconnect?: () => void;
-  /** Play an audible confirmation beep on each accepted scan. */
-  sound?: boolean;
   /** Scanner constraints — defaults target the rear/environment camera. */
   videoConstraints?: MediaTrackConstraints;
 }
@@ -46,47 +45,15 @@ const DEFAULT_CONSTRAINTS: MediaTrackConstraints = {
   height: { ideal: 720 },
 };
 
-/** Short two-tone beep via WebAudio — no asset files required. */
-function playBeep(ctx?: AudioContext | null): void {
-  try {
-    const AudioCtx =
-      window.AudioContext ??
-      (window as unknown as { webkitAudioContext?: typeof AudioContext })
-        .webkitAudioContext;
-    if (!AudioCtx) return;
-    const ac = ctx ?? new AudioCtx();
-    const osc = ac.createOscillator();
-    const gain = ac.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(880, ac.currentTime);
-    osc.frequency.setValueAtTime(1320, ac.currentTime + 0.08);
-    gain.gain.setValueAtTime(0.08, ac.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.18);
-    osc.connect(gain).connect(ac.destination);
-    osc.start();
-    osc.stop(ac.currentTime + 0.2);
-  } catch {
-    // Audio is best-effort — never break scanning over a beep.
-  }
-}
-
 export class BarcodeScannerService {
   private controls: IScannerControls | null = null;
+  private reader: BrowserMultiFormatReader | null = null;
   private arbiter = new ScanArbiter();
-  private audioCtx: AudioContext | null = null;
   private trackHandlers: { track: MediaStreamTrack; fn: () => void }[] = [];
   private phase: ScannerPhase = 'idle';
+  private frameCount = 0;
 
-  /** Toggle beep feedback while scanning. */
-  setSound(enabled: boolean): void {
-    this.soundEnabled = enabled;
-  }
-
-  private soundEnabled: boolean;
-
-  constructor(private readonly opts: BarcodeScannerOptions) {
-    this.soundEnabled = opts.sound ?? false;
-  }
+  constructor(private readonly opts: BarcodeScannerOptions) {}
 
   get currentPhase(): ScannerPhase {
     return this.phase;
@@ -95,6 +62,10 @@ export class BarcodeScannerService {
   private setPhase(p: ScannerPhase): void {
     if (this.phase === p) return;
     this.phase = p;
+    useScannerDiagnostics.getState().set({
+      camera: p,
+      decoder: p === 'scanning' ? 'active' : p === 'error' ? 'error' : 'idle',
+    });
     this.opts.onPhase?.(p);
   }
 
@@ -102,22 +73,46 @@ export class BarcodeScannerService {
   async start(video: HTMLVideoElement): Promise<void> {
     if (this.phase === 'starting' || this.phase === 'scanning') return;
     this.setPhase('starting');
+    this.frameCount = 0;
+    useScannerDiagnostics.getState().set({
+      framesProcessed: 0,
+      lastFrameAt: null,
+      lastDecodeError: null,
+      lastBarcode: null,
+      lastFormat: null,
+      lastApiStatus: null,
+      lastApiError: null,
+      lastScanError: null,
+    });
     try {
       const hints = new Map();
       hints.set(DecodeHintType.POSSIBLE_FORMATS, RETAIL_FORMATS);
-      const reader = new BrowserQRCodeReader(hints);
+      this.reader = new BrowserMultiFormatReader(hints);
 
-      const controls = await reader.decodeFromConstraints(
+      const controls = await this.reader.decodeFromConstraints(
         {
           video: {
             ...(this.opts.videoConstraints ?? DEFAULT_CONSTRAINTS),
           },
         },
         video,
-        (result) => {
+        (result, error) => {
+          this.frameCount += 1;
+          const errorName = error ? ((error as { name?: string }).name ?? String(error)) : null;
+          const benignDecodeError = errorName !== null && /NotFound|Checksum|Format/i.test(errorName);
+          useScannerDiagnostics.getState().set({
+            framesProcessed: this.frameCount,
+            lastFrameAt: Date.now(),
+            lastDecodeError: benignDecodeError ? null : errorName,
+          });
           const accepted = this.arbiter.ingest(result?.getText() ?? null);
           if (accepted) {
-            if (this.soundEnabled) this.beep();
+            const format = (result as unknown as { getBarcodeFormat?: () => unknown } | null)
+              ?.getBarcodeFormat?.();
+            useScannerDiagnostics.getState().set({
+              lastBarcode: accepted,
+              lastFormat: format ? String(format) : null,
+            });
             this.opts.onCode(accepted);
           }
         },
@@ -126,8 +121,19 @@ export class BarcodeScannerService {
 
       this.watchTrack(video);
       this.setPhase('scanning');
+      const stream = video.srcObject;
+      const track = stream instanceof MediaStream ? stream.getVideoTracks()[0] : null;
+      const settings = track?.getSettings?.();
+      const resolution =
+        settings?.width && settings?.height
+          ? `${settings.width}x${settings.height}`
+          : video.videoWidth && video.videoHeight
+            ? `${video.videoWidth}x${video.videoHeight}`
+            : null;
+      useScannerDiagnostics.getState().set({ deviceLabel: track?.label ?? null, resolution });
     } catch (e) {
       this.setPhase('error');
+      useScannerDiagnostics.getState().set({ lastScanError: BarcodeScannerService.describeError(e) });
       this.opts.onError?.(e);
       throw e;
     }
@@ -142,6 +148,7 @@ export class BarcodeScannerService {
       /* already stopped */
     }
     this.controls = null;
+    this.reader = null;
     this.arbiter.reset();
     if (this.phase !== 'error') this.setPhase('stopped');
   }
@@ -160,10 +167,6 @@ export class BarcodeScannerService {
       return 'No camera found on this device. You can still enter barcodes manually.';
     }
     return 'Camera unavailable on this device. You can still enter barcodes manually.';
-  }
-
-  private beep(): void {
-    playBeep(this.audioCtx);
   }
 
   /** Listen for the camera track ending mid-scan (unplug / OS revoke). */

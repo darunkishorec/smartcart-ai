@@ -1,3 +1,5 @@
-from app.websocket.manager import WebSocketManager
+from app.websocket.manager import ConnectionManager, ws_manager
 
-__all__ = ["WebSocketManager"]
+WebSocketManager = ConnectionManager
+
+__all__ = ["ConnectionManager", "WebSocketManager", "ws_manager"]

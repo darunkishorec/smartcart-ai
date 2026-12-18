@@ -2,62 +2,58 @@
 
 ## Current phase
 
-Phase 04 — Continuous automatic barcode scanning. Status: implemented and verified; awaiting explicit user approval before Phase 05.
+Phase 07 — Security, performance, testing and deployment. Status: implemented and verified; awaiting final user acceptance.
 
 ## Completed phases
 
 - Phase 01 — Repository audit and complete backend migration. Approved by user; old Spring Boot backend removed from active tree and Python skeleton created.
 - Phase 02 — Python backend foundation and PostgreSQL. Approved by user; models, Alembic migration, public catalog endpoints, seed data, and tests implemented.
 - Phase 03 — Authentication and product management. Approved by user; JWT auth, refresh tokens, RBAC guards, `/users/me`, admin product/category/inventory/user endpoints implemented.
+- Phase 04 — Continuous automatic barcode scanning. Implemented and verified; scanner events are validated, persisted and resolved to products.
+- Phase 05 — Automatic cart management and real-time billing. Implemented and verified; sessions, cart, checkout/orders, stock checks and WebSocket transport implemented.
+- Phase 06 — Complete SmartCart frontend integration and intelligence. Implemented and verified; AI endpoints, realtime client, offline scan queue and API client wiring implemented.
 
 ## Pending phases
 
-- Phase 05 Automatic cart management and real-time billing.
-- Phase 06 Frontend integration and intelligence.
-- Phase 07 Security, performance, testing and deployment.
+- None. The seven-phase migration roadmap is complete pending final acceptance.
 
 ## User approval status
 
 - Phase 01 approved.
 - Phase 02 approved by user on 2026-12-18.
 - Phase 03 approved by user on 2026-12-18 ("start Phase 03").
-- Phase 04 started after user requested GitHub push; push completed to `origin/migration/python-fastapi-phase-01` before Phase 04 implementation.
-- Explicit approval is required after each phase before continuing.
+- Phase 04 started after GitHub push; latest project state was pushed to `main` and `migration/python-fastapi-phase-01`.
+- Phase 05 started after user said "now start phase 5".
+- Phase 06 started after user said "start phase 6".
+- Phase 07 started after user said "start phase 7".
+- Explicit approval was required after each phase; Phase 07 is the final phase.
 
 ## Files modified
 
-### Phase 04 backend files
+### Phase 07 backend files
 
-- `services/backend/app/scanner/barcode_validator.py` — EAN-13/EAN-8/UPC-A/UPC-E/Code128 payload validation and format detection.
-- `services/backend/app/schemas/scan.py` — scan-event request/response DTOs.
-- `services/backend/app/repositories/scan.py` — scan-event persistence/idempotency lookup.
-- `services/backend/app/services/scan.py` — validation, session/trolley checks, product lookup, ScanEvent status transitions, duplicate handling.
-- `services/backend/app/api/v1/scanner.py` — `POST /api/v1/scanner/events`.
-- `services/backend/app/api/v1/router.py` — scanner router registration.
-- `services/backend/app/tests/test_scanner.py` — scan acceptance/unknown/invalid/idempotency/repeat/Code128 tests.
-- `services/backend/app/tests/conftest.py` — clears scan events per test session and keeps the seeded product barcode valid.
-- `services/backend/scripts/seed_dev.py` — corrected invalid EAN-13 check digits for seeded product barcodes.
+- `services/backend/app/main.py` — security headers middleware, auth-endpoint `Cache-Control: no-store`, and in-memory auth rate limiting.
+- `services/backend/.env.example` — documented optional AI provider settings.
+- `services/backend/app/tests/test_phase07.py` — security header, auth-required, assistant-unavailable and no-store coverage.
 
-### Phase 04 frontend/api-client files
+### Phase 07 docs
 
-- `packages/api-client/src/types.ts` — `ScanEventRequest`, `ScanEventResponse`, `ScanEventStatus`.
-- `packages/api-client/src/client.ts` — `api.scanner.submitEvent`.
-- `apps/customer-app/src/services/scanner.service.ts` — posts confirmed scan events to the backend, falls back to catalog lookup when unreachable.
-- `apps/customer-app/src/pages/ScanPage.tsx` — uses `scanBarcode` so scanned barcodes go through backend validation while preserving the existing UI.
+- `docs/DEPLOYMENT.md` — local setup, environment variables, Docker and production checklist.
 
 ## Tests executed
 
-- `./.venv/Scripts/python.exe -m pytest app/tests -q` — **16 passed**.
-- `npm run typecheck:customer` — passed.
-- Dev database barcode check-digit corrections applied to seeded products.
+- `./.venv/Scripts/python.exe -m pytest app/tests -q` — **23 passed**.
+- `npm run typecheck:customer` — passed during Phase 06; no frontend changes in Phase 07.
+- Earlier Phase 04/03/02 verification remains valid: customer/admin/store-editor production builds passed; backend compileall passed; no Java/Spring remnants found in the active tree.
 
 ## Known issues
 
-- Scanner endpoint is currently public for prototype integration; session/cart authorization hardening belongs with Phase 05/07.
-- Backend scan processing records `PRODUCT_FOUND`/`UNKNOWN_PRODUCT`/`INVALID_BARCODE`; automatic cart addition and WebSocket billing events are Phase 05.
-- Frontend still falls back to catalog/mock lookup if the backend is unreachable.
-- Rate limiting, WebSocket auth, and production deployment remain for later phases.
+- Billing currently computes subtotal/total from product effective price; discount and tax are persisted as `0` because product tax configuration is not modeled yet.
+- WebSocket manager is in-memory for the modular-monolith prototype; Redis/pub-sub can be added if horizontal scaling is required.
+- Auth rate limiting is in-memory per process; use a shared limiter for multi-replica production.
+- No payment gateway is integrated; checkout creates a `PAID` order for the cashierless demo flow.
+- Shopping assistant requires `AI_API_KEY`; without it the API returns `AI_UNAVAILABLE`.
 
 ## Next authorized action
 
-- Stop here. Request explicit user approval before starting Phase 05 — Automatic cart management and real-time billing.
+- Final user acceptance of the completed migration. No further migration phases remain.

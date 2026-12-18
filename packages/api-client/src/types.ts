@@ -279,6 +279,7 @@ export interface ScanEventRequest {
   barcode: string;
   barcodeFormat?: string;
   sessionId?: string;
+  shoppingSessionId?: string;
   trolleyId?: string;
   confidence?: number;
   frameConfirmations?: number;
@@ -423,4 +424,20 @@ export interface ProductLocationResponse {
   positionX?: number;
   positionY?: number;
   positionZ?: number;
+}
+
+export interface ProductRecommendation {
+  product: ProductResponse;
+  reason: string;
+  score: number;
+}
+
+export interface AssistantChatRequest {
+  message: string;
+  sessionId?: string;
+}
+
+export interface AssistantChatResponse {
+  reply: string;
+  model?: string;
 }

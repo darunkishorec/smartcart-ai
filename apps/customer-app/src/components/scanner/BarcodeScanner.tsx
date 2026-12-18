@@ -17,8 +17,8 @@ import {
  */
 export interface BarcodeScannerProps {
   onCode: (code: string) => void;
-  /** Play a short beep for each accepted scan. Default false. */
-  sound?: boolean;
+  /** Automatically start the camera when the scanner mounts. Default false. */
+  autoStart?: boolean;
   /** Camera constraint overrides (e.g. facingMode). */
   videoConstraints?: MediaTrackConstraints;
   className?: string;
@@ -28,7 +28,7 @@ export interface BarcodeScannerProps {
 
 export function BarcodeScanner({
   onCode,
-  sound = false,
+  autoStart = false,
   videoConstraints,
   className,
   toolbar,
@@ -50,11 +50,6 @@ export function BarcodeScanner({
 
   useEffect(() => stop, [stop]);
 
-  // Live-toggle beep feedback without restarting the camera.
-  useEffect(() => {
-    serviceRef.current?.setSound(sound);
-  }, [sound]);
-
   const start = useCallback(async () => {
     const video = videoRef.current;
     if (!video) return;
@@ -62,7 +57,6 @@ export function BarcodeScanner({
     setDisconnectMsg(null);
 
     const service = new BarcodeScannerService({
-      sound,
       videoConstraints,
       onCode: (code) => onCodeRef.current(code),
       onPhase: (p) => {
@@ -80,7 +74,15 @@ export function BarcodeScanner({
     } catch {
       // onError already surfaced the message; phase is 'error'.
     }
-  }, [sound, videoConstraints]);
+  }, [videoConstraints]);
+
+  const autoStartedRef = useRef(false);
+  useEffect(() => {
+    if (autoStart && !autoStartedRef.current && phase === 'idle') {
+      autoStartedRef.current = true;
+      void start();
+    }
+  }, [autoStart, phase, start]);
 
   const scanning = phase === 'scanning' || phase === 'starting';
 

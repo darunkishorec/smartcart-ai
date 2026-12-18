@@ -1,0 +1,123 @@
+{
+  "store": "10000000-0000-0000-0000-000000000001",
+  "trolley": "50000000-0000-0000-0000-000000000002",
+  "scans": [
+    {
+      "index": 1,
+      "barcode": "2000000000015",
+      "productName": "Aashirvaad Atta 1kg",
+      "scanStatus": "PRODUCT_FOUND",
+      "duplicatePrevented": true,
+      "cartQuantity": 2,
+      "cartItemCount": 2,
+      "cartSubtotal": "130.00"
+    },
+    {
+      "index": 2,
+      "barcode": "2000000000022",
+      "productName": "Tata Salt 1kg",
+      "scanStatus": "PRODUCT_FOUND",
+      "duplicatePrevented": true,
+      "cartQuantity": 1,
+      "cartItemCount": 3,
+      "cartSubtotal": "158.00"
+    },
+    {
+      "index": 3,
+      "barcode": "2000000000039",
+      "productName": "Parle-G Biscuits",
+      "scanStatus": "PRODUCT_FOUND",
+      "duplicatePrevented": true,
+      "cartQuantity": 1,
+      "cartItemCount": 4,
+      "cartSubtotal": "168.00"
+    },
+    {
+      "index": 4,
+      "barcode": "2000000000046",
+      "productName": "Maggi Noodles",
+      "scanStatus": "PRODUCT_FOUND",
+      "duplicatePrevented": true,
+      "cartQuantity": 1,
+      "cartItemCount": 5,
+      "cartSubtotal": "182.00"
+    },
+    {
+      "index": 5,
+      "barcode": "2000000000053",
+      "productName": "Amul Milk 500ml",
+      "scanStatus": "PRODUCT_FOUND",
+      "duplicatePrevented": true,
+      "cartQuantity": 1,
+      "cartItemCount": 6,
+      "cartSubtotal": "214.00"
+    },
+    {
+      "index": 6,
+      "barcode": "2000000000060",
+      "productName": "Coca-Cola 750ml",
+      "scanStatus": "PRODUCT_FOUND",
+      "duplicatePrevented": true,
+      "cartQuantity": 1,
+      "cartItemCount": 7,
+      "cartSubtotal": "254.00"
+    },
+    {
+      "index": 7,
+      "barcode": "2000000000077",
+      "productName": "Sunflower Oil 1L",
+      "scanStatus": "PRODUCT_FOUND",
+      "duplicatePrevented": true,
+      "cartQuantity": 1,
+      "cartItemCount": 8,
+      "cartSubtotal": "399.00"
+    },
+    {
+      "index": 8,
+      "barcode": "2000000000084",
+      "productName": "Good Day Biscuits",
+      "scanStatus": "PRODUCT_FOUND",
+      "duplicatePrevented": true,
+      "cartQuantity": 1,
+      "cartItemCount": 9,
+      "cartSubtotal": "429.00"
+    },
+    {
+      "index": 9,
+      "barcode": "2000000000091",
+      "productName": "Toor Dal 1kg",
+      "scanStatus": "PRODUCT_FOUND",
+      "duplicatePrevented": true,
+      "cartQuantity": 1,
+      "cartItemCount": 10,
+      "cartSubtotal": "549.00"
+    },
+    {
+      "index": 10,
+      "barcode": "2000000000107",
+      "productName": "Colgate Toothpaste",
+      "scanStatus": "PRODUCT_FOUND",
+      "duplicatePrevented": true,
+      "cartQuantity": 1,
+      "cartItemCount": 11,
+      "cartSubtotal": "604.00"
+    }
+  ],
+  "checks": {
+    "unknownRejected": true,
+    "unknownDidNotMutateCart": true,
+    "cartItemCount": true,
+    "cartSubtotal": true,
+    "checkoutTotal": true
+  },
+  "passed": true,
+  "order": {
+    "orderNumber": "ORD-A1C4C37ED4E6",
+    "total": "604.00",
+    "status": "PAID"
+  },
+  "expected": {
+    "itemCount": 11,
+    "subtotal": "604.00"
+  }
+}

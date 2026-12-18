@@ -24,6 +24,9 @@ import type {
   TrolleyResponse,
   TrolleyUpdateRequest,
   UserResponse,
+  ProductRecommendation,
+  AssistantChatRequest,
+  AssistantChatResponse,
 } from './types';
 
 // ---------------------------------------------------------------------------
@@ -435,6 +438,14 @@ export class SmartCartApi {
       this.http.post<LayoutViewResponse>(`/admin/layouts/${layoutId}/publish`, {}, signal),
     unpublish: (layoutId: string, signal?: AbortSignal) =>
       this.http.post<LayoutViewResponse>(`/admin/layouts/${layoutId}/unpublish`, {}, signal),
+  };
+
+  // -- ai ----------------------------------------------------------------------
+  ai = {
+    cartRecommendations: (sessionId: string, signal?: AbortSignal) =>
+      this.http.get<ProductRecommendation[]>('/ai/recommendations/cart', { sessionId }, signal),
+    assistantChat: (req: AssistantChatRequest, signal?: AbortSignal) =>
+      this.http.post<AssistantChatResponse>('/ai/assistant/chat', req, signal),
   };
 }
 

@@ -1,0 +1,237 @@
+{
+  "total": 10,
+  "passed": 10,
+  "failed": 0,
+  "results": [
+    {
+      "index": 1,
+      "productId": "71000000-0000-0000-0000-000000000001",
+      "sku": "TEST-EAN-01",
+      "productName": "Aashirvaad Atta 1kg",
+      "barcode": "2000000000015",
+      "decodedText": "2000000000015",
+      "zxingFormat": "7",
+      "zxingError": null,
+      "validation": {
+        "valid": true,
+        "format": "EAN13",
+        "message": "Valid EAN-13"
+      },
+      "checks": {
+        "decodedMatchesExpected": true,
+        "ean13Valid": true,
+        "productFound": true,
+        "productIdMatches": true,
+        "productNameMatches": true
+      },
+      "passed": true
+    },
+    {
+      "index": 2,
+      "productId": "71000000-0000-0000-0000-000000000002",
+      "sku": "TEST-EAN-02",
+      "productName": "Tata Salt 1kg",
+      "barcode": "2000000000022",
+      "decodedText": "2000000000022",
+      "zxingFormat": "7",
+      "zxingError": null,
+      "validation": {
+        "valid": true,
+        "format": "EAN13",
+        "message": "Valid EAN-13"
+      },
+      "checks": {
+        "decodedMatchesExpected": true,
+        "ean13Valid": true,
+        "productFound": true,
+        "productIdMatches": true,
+        "productNameMatches": true
+      },
+      "passed": true
+    },
+    {
+      "index": 3,
+      "productId": "71000000-0000-0000-0000-000000000003",
+      "sku": "TEST-EAN-03",
+      "productName": "Parle-G Biscuits",
+      "barcode": "2000000000039",
+      "decodedText": "2000000000039",
+      "zxingFormat": "7",
+      "zxingError": null,
+      "validation": {
+        "valid": true,
+        "format": "EAN13",
+        "message": "Valid EAN-13"
+      },
+      "checks": {
+        "decodedMatchesExpected": true,
+        "ean13Valid": true,
+        "productFound": true,
+        "productIdMatches": true,
+        "productNameMatches": true
+      },
+      "passed": true
+    },
+    {
+      "index": 4,
+      "productId": "71000000-0000-0000-0000-000000000004",
+      "sku": "TEST-EAN-04",
+      "productName": "Maggi Noodles",
+      "barcode": "2000000000046",
+      "decodedText": "2000000000046",
+      "zxingFormat": "7",
+      "zxingError": null,
+      "validation": {
+        "valid": true,
+        "format": "EAN13",
+        "message": "Valid EAN-13"
+      },
+      "checks": {
+        "decodedMatchesExpected": true,
+        "ean13Valid": true,
+        "productFound": true,
+        "productIdMatches": true,
+        "productNameMatches": true
+      },
+      "passed": true
+    },
+    {
+      "index": 5,
+      "productId": "71000000-0000-0000-0000-000000000005",
+      "sku": "TEST-EAN-05",
+      "productName": "Amul Milk 500ml",
+      "barcode": "2000000000053",
+      "decodedText": "2000000000053",
+      "zxingFormat": "7",
+      "zxingError": null,
+      "validation": {
+        "valid": true,
+        "format": "EAN13",
+        "message": "Valid EAN-13"
+      },
+      "checks": {
+        "decodedMatchesExpected": true,
+        "ean13Valid": true,
+        "productFound": true,
+        "productIdMatches": true,
+        "productNameMatches": true
+      },
+      "passed": true
+    },
+    {
+      "index": 6,
+      "productId": "71000000-0000-0000-0000-000000000006",
+      "sku": "TEST-EAN-06",
+      "productName": "Coca-Cola 750ml",
+      "barcode": "2000000000060",
+      "decodedText": "2000000000060",
+      "zxingFormat": "7",
+      "zxingError": null,
+      "validation": {
+        "valid": true,
+        "format": "EAN13",
+        "message": "Valid EAN-13"
+      },
+      "checks": {
+        "decodedMatchesExpected": true,
+        "ean13Valid": true,
+        "productFound": true,
+        "productIdMatches": true,
+        "productNameMatches": true
+      },
+      "passed": true
+    },
+    {
+      "index": 7,
+      "productId": "71000000-0000-0000-0000-000000000007",
+      "sku": "TEST-EAN-07",
+      "productName": "Sunflower Oil 1L",
+      "barcode": "2000000000077",
+      "decodedText": "2000000000077",
+      "zxingFormat": "7",
+      "zxingError": null,
+      "validation": {
+        "valid": true,
+        "format": "EAN13",
+        "message": "Valid EAN-13"
+      },
+      "checks": {
+        "decodedMatchesExpected": true,
+        "ean13Valid": true,
+        "productFound": true,
+        "productIdMatches": true,
+        "productNameMatches": true
+      },
+      "passed": true
+    },
+    {
+      "index": 8,
+      "productId": "71000000-0000-0000-0000-000000000008",
+      "sku": "TEST-EAN-08",
+      "productName": "Good Day Biscuits",
+      "barcode": "2000000000084",
+      "decodedText": "2000000000084",
+      "zxingFormat": "7",
+      "zxingError": null,
+      "validation": {
+        "valid": true,
+        "format": "EAN13",
+        "message": "Valid EAN-13"
+      },
+      "checks": {
+        "decodedMatchesExpected": true,
+        "ean13Valid": true,
+        "productFound": true,
+        "productIdMatches": true,
+        "productNameMatches": true
+      },
+      "passed": true
+    },
+    {
+      "index": 9,
+      "productId": "71000000-0000-0000-0000-000000000009",
+      "sku": "TEST-EAN-09",
+      "productName": "Toor Dal 1kg",
+      "barcode": "2000000000091",
+      "decodedText": "2000000000091",
+      "zxingFormat": "7",
+      "zxingError": null,
+      "validation": {
+        "valid": true,
+        "format": "EAN13",
+        "message": "Valid EAN-13"
+      },
+      "checks": {
+        "decodedMatchesExpected": true,
+        "ean13Valid": true,
+        "productFound": true,
+        "productIdMatches": true,
+        "productNameMatches": true
+      },
+      "passed": true
+    },
+    {
+      "index": 10,
+      "productId": "71000000-0000-0000-0000-000000000010",
+      "sku": "TEST-EAN-10",
+      "productName": "Colgate Toothpaste",
+      "barcode": "2000000000107",
+      "decodedText": "2000000000107",
+      "zxingFormat": "7",
+      "zxingError": null,
+      "validation": {
+        "valid": true,
+        "format": "EAN13",
+        "message": "Valid EAN-13"
+      },
+      "checks": {
+        "decodedMatchesExpected": true,
+        "ean13Valid": true,
+        "productFound": true,
+        "productIdMatches": true,
+        "productNameMatches": true
+      },
+      "passed": true
+    }
+  ]
+}

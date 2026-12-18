@@ -1,0 +1,92 @@
+[
+  {
+    "index": 1,
+    "expectedBarcode": "2000000000015",
+    "productName": "Aashirvaad Atta 1kg",
+    "ppm": "C:\\Users\\karth\\Desktop\\smartcart-ai\\services\\backend\\test-assets\\zxing\\product_01.ppm",
+    "decodedText": "2000000000015",
+    "format": "7",
+    "error": null
+  },
+  {
+    "index": 2,
+    "expectedBarcode": "2000000000022",
+    "productName": "Tata Salt 1kg",
+    "ppm": "C:\\Users\\karth\\Desktop\\smartcart-ai\\services\\backend\\test-assets\\zxing\\product_02.ppm",
+    "decodedText": "2000000000022",
+    "format": "7",
+    "error": null
+  },
+  {
+    "index": 3,
+    "expectedBarcode": "2000000000039",
+    "productName": "Parle-G Biscuits",
+    "ppm": "C:\\Users\\karth\\Desktop\\smartcart-ai\\services\\backend\\test-assets\\zxing\\product_03.ppm",
+    "decodedText": "2000000000039",
+    "format": "7",
+    "error": null
+  },
+  {
+    "index": 4,
+    "expectedBarcode": "2000000000046",
+    "productName": "Maggi Noodles",
+    "ppm": "C:\\Users\\karth\\Desktop\\smartcart-ai\\services\\backend\\test-assets\\zxing\\product_04.ppm",
+    "decodedText": "2000000000046",
+    "format": "7",
+    "error": null
+  },
+  {
+    "index": 5,
+    "expectedBarcode": "2000000000053",
+    "productName": "Amul Milk 500ml",
+    "ppm": "C:\\Users\\karth\\Desktop\\smartcart-ai\\services\\backend\\test-assets\\zxing\\product_05.ppm",
+    "decodedText": "2000000000053",
+    "format": "7",
+    "error": null
+  },
+  {
+    "index": 6,
+    "expectedBarcode": "2000000000060",
+    "productName": "Coca-Cola 750ml",
+    "ppm": "C:\\Users\\karth\\Desktop\\smartcart-ai\\services\\backend\\test-assets\\zxing\\product_06.ppm",
+    "decodedText": "2000000000060",
+    "format": "7",
+    "error": null
+  },
+  {
+    "index": 7,
+    "expectedBarcode": "2000000000077",
+    "productName": "Sunflower Oil 1L",
+    "ppm": "C:\\Users\\karth\\Desktop\\smartcart-ai\\services\\backend\\test-assets\\zxing\\product_07.ppm",
+    "decodedText": "2000000000077",
+    "format": "7",
+    "error": null
+  },
+  {
+    "index": 8,
+    "expectedBarcode": "2000000000084",
+    "productName": "Good Day Biscuits",
+    "ppm": "C:\\Users\\karth\\Desktop\\smartcart-ai\\services\\backend\\test-assets\\zxing\\product_08.ppm",
+    "decodedText": "2000000000084",
+    "format": "7",
+    "error": null
+  },
+  {
+    "index": 9,
+    "expectedBarcode": "2000000000091",
+    "productName": "Toor Dal 1kg",
+    "ppm": "C:\\Users\\karth\\Desktop\\smartcart-ai\\services\\backend\\test-assets\\zxing\\product_09.ppm",
+    "decodedText": "2000000000091",
+    "format": "7",
+    "error": null
+  },
+  {
+    "index": 10,
+    "expectedBarcode": "2000000000107",
+    "productName": "Colgate Toothpaste",
+    "ppm": "C:\\Users\\karth\\Desktop\\smartcart-ai\\services\\backend\\test-assets\\zxing\\product_10.ppm",
+    "decodedText": "2000000000107",
+    "format": "7",
+    "error": null
+  }
+]

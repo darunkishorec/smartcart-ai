@@ -7,6 +7,7 @@ import {
   pushSetQuantity,
   registerCartHydrator,
 } from '../services/sessionSync.service';
+import { playProductRemoval, playScanSuccess } from '../services/sound.service';
 
 interface CartState {
   items: CartItem[];
@@ -14,7 +15,7 @@ interface CartState {
    * Add a product. Merges into the existing line (no duplicate rows) and
    * clamps to available stock. Returns the quantity actually added.
    */
-  addProduct: (product: Product, quantity?: number) => number;
+  addProduct: (product: Product, quantity?: number, sync?: boolean) => number;
   setQuantity: (productId: string, quantity: number) => void;
   removeProduct: (productId: string) => void;
   clear: () => void;
@@ -31,7 +32,7 @@ export const useCartStore = create<CartState>()(
     (set, get) => ({
       items: [],
 
-      addProduct: (product, quantity = 1) => {
+      addProduct: (product, quantity = 1, sync = true) => {
         const { items } = get();
         const existing = items.find((i) => i.productId === product.id);
         const currentQty = existing?.quantity ?? 0;
@@ -62,11 +63,12 @@ export const useCartStore = create<CartState>()(
         }
         // Mirror the delta to the backend cart when reachable (no-op in
         // demo mode — see sessionSync.service.ts).
-        if (added > 0) void pushAddItem(product.id, added);
+        if (sync && added > 0) void pushAddItem(product.id, added);
         return added;
       },
 
       setQuantity: (productId, quantity) => {
+        const prev = get().items.find((i) => i.productId === productId)?.quantity ?? 0;
         set((state) => ({
           items:
             quantity <= 0
@@ -75,6 +77,8 @@ export const useCartStore = create<CartState>()(
                   i.productId === productId ? { ...i, quantity } : i,
                 ),
         }));
+        if (quantity > prev) playScanSuccess();
+        else if (quantity < prev) playProductRemoval();
         void pushSetQuantity(productId, quantity);
       },
 
@@ -82,6 +86,7 @@ export const useCartStore = create<CartState>()(
         set((state) => ({
           items: state.items.filter((i) => i.productId !== productId),
         }));
+        playProductRemoval();
         void pushRemoveItem(productId);
       },
 

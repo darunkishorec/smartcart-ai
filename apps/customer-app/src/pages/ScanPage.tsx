@@ -4,8 +4,11 @@ import { CheckCircle2, Keyboard, Sparkles, Volume2, VolumeX } from 'lucide-react
 import { Button, Input } from '@smartcart/ui';
 import { BarcodeScanner } from '../components/scanner/BarcodeScanner';
 import { scanBarcode } from '../services/scanner.service';
+import { pushAddItem } from '../services/sessionSync.service';
+import { getSoundEnabled, playScanSuccess, setSoundEnabled } from '../services/sound.service';
 import { useCartStore } from '../stores/cart.store';
 import { useToastStore } from '../stores/toast.store';
+import { useScannerDiagnostics } from '../stores/scannerDiagnostics.store';
 import { formatPrice } from '../lib/constants';
 
 /** Debounce identical manual entries (camera path dedupes in ScanArbiter). */
@@ -17,12 +20,13 @@ export function ScanPage() {
   const [manualCode, setManualCode] = useState('');
   const [manualBusy, setManualBusy] = useState(false);
   const [lastFound, setLastFound] = useState<string | null>(null);
-  const [sound, setSound] = useState(false);
+  const [sound, setSound] = useState(() => getSoundEnabled());
   const [scanFlash, setScanFlash] = useState<{ id: number; name: string } | null>(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const addProduct = useCartStore((s) => s.addProduct);
   const pushToast = useToastStore((s) => s.push);
+  const diag = useScannerDiagnostics();
 
   const handleCode = useCallback(
     async (rawCode: string) => {
@@ -42,7 +46,7 @@ export function ScanPage() {
         });
         return;
       }
-      const added = addProduct(product, 1);
+      const added = addProduct(product, 1, false);
       if (added <= 0) {
         pushToast({
           kind: 'warning',
@@ -50,6 +54,8 @@ export function ScanPage() {
           description: product.name,
         });
       } else {
+        const synced = await pushAddItem(product.id, added);
+        if (synced) playScanSuccess();
         setLastFound(product.name);
         const id = Date.now();
         setScanFlash({ id, name: product.name });
@@ -115,15 +121,19 @@ export function ScanPage() {
       </AnimatePresence>
 
       <BarcodeScanner
+        autoStart
         onCode={(code) => void handleCode(code)}
-        sound={sound}
         toolbar={
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => setSound((s) => !s)}
+            onClick={() => {
+              const next = !sound;
+              setSoundEnabled(next);
+              setSound(next);
+            }}
             aria-pressed={sound}
-            title={sound ? 'Mute scan sound' : 'Enable scan sound'}
+            title={sound ? 'Mute sounds' : 'Enable sounds'}
           >
             {sound ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
             {sound ? 'Sound on' : 'Sound off'}
@@ -136,6 +146,27 @@ export function ScanPage() {
           Last scanned: <span className="font-medium text-foreground">{lastFound}</span>
         </p>
       )}
+
+      <div className="rounded-2xl border border-border bg-surface p-4 text-xs">
+        <div className="mb-2 font-medium text-foreground">Scanner diagnostics</div>
+        <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-muted sm:grid-cols-3">
+          <span>Camera: <b className="text-foreground">{diag.camera}</b></span>
+          <span>Device: <b className="text-foreground">{diag.deviceLabel ?? '—'}</b></span>
+          <span>Resolution: <b className="text-foreground">{diag.resolution ?? '—'}</b></span>
+          <span>Decoder: <b className="text-foreground">{diag.decoder}</b></span>
+          <span>Frames: <b className="text-foreground">{diag.framesProcessed}</b></span>
+          <span>Last frame: <b className="text-foreground">{diag.lastFrameAt ? new Date(diag.lastFrameAt).toLocaleTimeString() : '—'}</b></span>
+          <span>Decode error: <b className="text-foreground">{diag.lastDecodeError ?? '—'}</b></span>
+          <span>Last barcode: <b className="text-foreground">{diag.lastBarcode ?? '—'}</b></span>
+          <span>Format: <b className="text-foreground">{diag.lastFormat ?? '—'}</b></span>
+          <span>API: <b className="text-foreground">{diag.lastApiStatus ?? '—'}</b></span>
+          <span>Session: <b className="text-foreground">{diag.sessionId ? 'active' : 'none'}</b></span>
+          <span>Session error: <b className="text-foreground">{diag.sessionError ?? '—'}</b></span>
+          <span>WebSocket: <b className="text-foreground">{diag.wsStatus}</b></span>
+        </div>
+        {diag.lastScanError && <p className="mt-2 text-red-600">{diag.lastScanError}</p>}
+        {diag.lastApiError && <p className="mt-1 text-red-600">{diag.lastApiError}</p>}
+      </div>
 
       {/* Manual entry */}
       <form

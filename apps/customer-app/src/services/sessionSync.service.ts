@@ -1,7 +1,8 @@
 import type { CartItem } from '@smartcart/types';
-import { toCartSnapshot } from '@smartcart/api-client';
+import { ApiError, toCartSnapshot } from '@smartcart/api-client';
 import { api, customerTokenStore } from './api';
 import { useSessionStore } from '../stores/session.store';
+import { useScannerDiagnostics } from '../stores/scannerDiagnostics.store';
 
 /**
  * Backend session & cart sync (Phase 05).
@@ -31,6 +32,10 @@ let cartHydrator: ((items: CartItem[]) => void) | null = null;
 
 export function registerCartHydrator(fn: (items: CartItem[]) => void) {
   cartHydrator = fn;
+}
+
+export function getBackendSessionId(): string | null {
+  return backendSessionId;
 }
 
 function loadGuestCreds(): GuestCreds | null {
@@ -107,19 +112,32 @@ export function ensureBackendSession(): Promise<string | null> {
       try {
         await ensureAuth();
         const ids = await resolveIds();
-        if (!ids) return null;
-        let sessionId: string;
+        if (!ids) {
+          useScannerDiagnostics.getState().set({ sessionError: 'Store/trolley resolution failed' });
+          return null;
+        }
+        let sessionId: string | null = null;
         try {
-          const s = await api.sessions.start(ids);
-          sessionId = s.id;
-        } catch {
           const active = await api.sessions.active();
           sessionId = active.id;
+        } catch (err) {
+          if (!(err instanceof ApiError && err.status === 404)) throw err;
+        }
+        if (!sessionId) {
+          const started = await api.sessions.start(ids);
+          sessionId = started.id;
         }
         backendSessionId = sessionId;
+        useScannerDiagnostics.getState().set({ sessionId, sessionError: null });
+        void import('./realtime.service')
+          .then((m) => m.connectSessionRealtime(sessionId))
+          .catch(() => {});
         await refreshCart();
         return sessionId;
-      } catch {
+      } catch (err) {
+        useScannerDiagnostics.getState().set({
+          sessionError: err instanceof Error ? err.message : 'Backend session unavailable',
+        });
         return null;
       } finally {
         ensurePromise = null;
@@ -132,7 +150,11 @@ export function ensureBackendSession(): Promise<string | null> {
 /** End the backend shopping session (COMPLETED) and reset sync state. */
 export async function endBackendSession(): Promise<void> {
   const sessionId = backendSessionId;
+  void import('./realtime.service')
+    .then((m) => m.disconnectRealtime())
+    .catch(() => {});
   backendSessionId = null;
+  useScannerDiagnostics.getState().set({ sessionId: null, sessionError: null });
   itemIdByProduct.clear();
   if (!sessionId) return;
   try {
@@ -168,14 +190,15 @@ async function serverItemId(productId: string): Promise<string | null> {
 // -- cart mutations (called by cart.store after local updates) ---------------
 
 /** Delta-add `quantity` of `productId` to the server cart. */
-export async function pushAddItem(productId: string, quantity: number): Promise<void> {
+export async function pushAddItem(productId: string, quantity: number): Promise<boolean> {
   const sessionId = await ensureBackendSession();
-  if (!sessionId || quantity <= 0) return;
+  if (!sessionId || quantity <= 0) return false;
   try {
     await api.cart.addItem(sessionId, productId, quantity);
     await refreshCart();
+    return true;
   } catch {
-    /* local cart already reflects the change */
+    return false;
   }
 }
 

@@ -124,8 +124,8 @@ export async function startShopping(input: StartShoppingInput): Promise<StartSho
   let mode: StartShoppingResult['mode'] = 'local';
   try {
     await ensureCustomerIdentity(input.name, input.mobile);
-    await ensureBackendSession();
-    mode = 'live';
+    const backendSessionId = await ensureBackendSession();
+    mode = backendSessionId ? 'live' : 'local';
   } catch {
     /* backend unreachable — local prototype mode, cart still works */
   }
