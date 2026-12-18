@@ -24,12 +24,7 @@ Three.js/R3F supermarket (lazy-loaded 890 kB chunk, only fetched on that
 route) with orbit/zoom, clickable shelves, POI beacons, simulated trolley
 marker, tap-floor trolley movement snapped to walkable cells, product
 search → destination shelf highlighting → highlighted A* route with
-distance, shelf inspector with quick-add-to-cart. Store editor app
-(`apps/store-editor`, port 5175): SVG floor-plan editor sharing the same
-coordinate system and engine — select/drag shelves along aisles, drag POIs,
-add shelves/POIs, aisle + POI + layout property editing, product↔shelf
-assignment with catalog search, undo/redo (50-step), localStorage draft
-autosave, save + publish (version bump).
+distance, shelf inspector with quick-add-to-cart.
 
 **Simulated:** trolley position (tap-to-move; no real indoor positioning
 hardware — per spec), layout persistence (localStorage + fixtures; Phase

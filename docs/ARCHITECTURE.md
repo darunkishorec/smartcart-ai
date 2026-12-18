@@ -8,12 +8,12 @@ camera recognition, the cart updates live, checkout is digital, and a secure
 expiring QR pass authorizes exit after verification.
 
 ```
-┌────────────────────┐   ┌────────────────────┐   ┌────────────────────┐
-│  customer-app      │   │  admin-dashboard   │   │  store-editor      │
-│  (React/Vite)      │   │  (React/Vite)      │   │  (React/Vite + 3D) │
-└─────────┬──────────┘   └─────────┬──────────┘   └─────────┬──────────┘
-          │  REST + WebSocket      │  REST                  │  REST
-          ▼                        ▼                        ▼
+┌────────────────────┐   ┌────────────────────┐
+│  customer-app      │   │  admin-dashboard   │
+│  (React/Vite)      │   │  (React/Vite)      │
+└─────────┬──────────┘   └─────────┬──────────┘
+          │  REST + WebSocket      │  REST
+          ▼                        ▼
 ┌──────────────────────────────────────────────────────────────────┐
 │  services/backend — Python FastAPI modular monolith             │
 │  (sessions, catalog, cart, orders, payments, QR, admin, layout)  │
@@ -114,10 +114,6 @@ catalog data, scanning, 3D map, checkout/payment, backend, AI service.
   layout `(x, y-meters)` → scene `(x, z)`. Simulated trolley position is
   tap-to-move snapped via `nearestWalkable`; routes render as dashed
   polylines; shelves highlight on product search.
-- **`apps/store-editor`** (port 5175) — 2D SVG editor (no Three.js needed
-  for editing; same `StoreLayout` contract). Zustand store with 50-step
-  undo/redo, drag transactions (`beginDrag`/`transientUpdate`/`endDrag`),
-  localStorage draft autosave, publish bumps `version`.
 - **Shared shelf convention** — a shelf "facing" a direction sits on the
   opposite side of its aisle centerline (`SHELF_STANDOFF = 2.1 m`);
   encoded once in `shelfPlacement` so editor, scene, and pathfinding
