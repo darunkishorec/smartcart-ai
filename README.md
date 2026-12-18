@@ -10,7 +10,6 @@ recommendations, 3D store navigation, digital checkout and QR exit passes.
 apps/
   customer-app/        Customer smart-trolley application (Phase 01+)
   admin-dashboard/     Supermarket admin dashboard (Phase 03)
-  store-editor/        3D supermarket layout editor (Phase 04)
 services/
   backend/             Python FastAPI backend (migration Phase 01+)
   ai-service/          Reserved for future AI services
@@ -33,7 +32,6 @@ Requirements: Node.js >= 20, npm >= 10.
 npm install
 npm run dev:customer   # customer app → http://localhost:5173
 npm run dev:admin      # admin dashboard → http://localhost:5174
-npm run dev:editor     # 3D store editor → http://localhost:5175
 ```
 
 Admin demo login: `admin@smartcart.demo` / `demo1234` (see the login
@@ -54,5 +52,5 @@ npm run typecheck:customer  # TypeScript check
 ## Status
 
 Phases 01–04 complete (design system, customer shopping, admin dashboard,
-3D store editor + navigation) — see docs/PHASES.md for the current phase
+store navigation) — see docs/PHASES.md for the current phase
 and what is real vs. simulated.

@@ -45,7 +45,6 @@ apps/
                     /navigate guided trolley (React Three Fiber)
   admin-dashboard/  Management dashboard — analytics, catalog, orders,
                     trolleys, layout browser, QR verification
-  store-editor/     3D store layout editor (SVG plan, port 5175)
 services/
   backend/          Python FastAPI backend (services/backend/app)
   ai-service/       Reserved for future AI services
@@ -107,7 +106,7 @@ recoverable from `backup/python-fastapi-pre-migration`.
 Money is integer minor units (paise) in the frontend (`priceMinor`),
 `numeric(12,2)` in the backend, converted at the DTO boundary.
 Coordinates: meters, origin at store corner, x→east, y→south — shared
-verbatim by layout-engine, store-editor, and 3D scenes.
+verbatim by layout-engine and 3D scenes.
 
 ## Known architectural gaps (to be closed by later phases)
 

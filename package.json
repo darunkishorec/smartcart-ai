@@ -11,8 +11,7 @@
     "dev:customer": "npm run dev --workspace apps/customer-app",
     "build:customer": "npm run build --workspace apps/customer-app",
     "typecheck:customer": "npm run typecheck --workspace apps/customer-app",
-    "dev:admin": "npm run dev --workspace apps/admin-dashboard",
-    "dev:editor": "npm run dev --workspace apps/store-editor"
+    "dev:admin": "npm run dev --workspace apps/admin-dashboard"
   },
   "engines": {
     "node": ">=20"
