@@ -19,6 +19,7 @@ build/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+.kiro/
 .DS_Store
 Thumbs.db
 
