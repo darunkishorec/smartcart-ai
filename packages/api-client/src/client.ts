@@ -1,4 +1,6 @@
 import type {
+  AdminPaymentResponse,
+  AdminPaymentSummary,
   ApiEnvelope,
   CartResponse,
   CategoryRequest,
@@ -399,8 +401,8 @@ export class SmartCartApi {
       this.http.get<Page<OrderResponse>>('/orders', params, signal),
     get: (id: string, signal?: AbortSignal) =>
       this.http.get<OrderResponse>(`/orders/${id}`, undefined, signal),
-    adminList: (params: { page?: number; size?: number }, signal?: AbortSignal) =>
-      this.http.get<Page<OrderResponse>>('/admin/orders', params, signal),
+    adminList: (params: { page?: number; size?: number; status?: string; storeId?: string }, signal?: AbortSignal) =>
+      this.http.get<Page<OrderResponse>>('/admin/orders', { ...params, store_id: params.storeId }, signal),
     checkout: (sessionId: string, signal?: AbortSignal) =>
       this.http.post<CheckoutResponse>(`/sessions/${sessionId}/checkout`, {}, signal),
   };
@@ -429,6 +431,12 @@ export class SmartCartApi {
         { result, reason },
         signal,
       ),
+    /** Admin: paginated payment transactions across all stores. */
+    adminList: (params: { page?: number; size?: number; status?: string; storeId?: string }, signal?: AbortSignal) =>
+      this.http.get<Page<AdminPaymentResponse>>('/admin/payments', { ...params, store_id: params.storeId }, signal),
+    /** Admin: aggregate payment stats for dashboards. */
+    adminSummary: (signal?: AbortSignal) =>
+      this.http.get<AdminPaymentSummary>('/admin/payments/summary', undefined, signal),
     /** WebSocket URL for the paired mobile device (viewer token auth). */
     viewerSocketUrl: (viewerToken: string): string =>
       wsUrl(this.baseUrl, `/payments/ws/viewer?token=${encodeURIComponent(viewerToken)}`),

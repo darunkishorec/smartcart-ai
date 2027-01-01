@@ -5,6 +5,15 @@ type Tone = 'success' | 'warning' | 'danger' | 'info' | 'secondary';
 
 const TONE_MAP: Record<string, Tone> = {
   paid: 'success',
+  PAID: 'success',
+  COMPLETED: 'success',
+  SUCCESS: 'success',
+  PENDING: 'warning',
+  PAYMENT_FAILED: 'danger',
+  FAILED: 'danger',
+  PAIRED: 'info',
+  CANCELLED: 'secondary',
+  EXPIRED: 'warning',
   verified_exit: 'info',
   pending: 'warning',
   payment_failed: 'danger',

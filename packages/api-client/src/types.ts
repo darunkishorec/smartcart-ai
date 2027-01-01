@@ -252,6 +252,7 @@ export interface OrderResponse {
   customerId?: string;
   storeId?: string;
   storeName?: string;
+  trolleyCode?: string;
   subtotal: string;
   discount: string;
   tax: string;
@@ -362,6 +363,37 @@ export interface InvoiceTransactionInfo {
   upiTxnId?: string;
   method: string;
   paidAt: string;
+}
+
+export interface AdminPaymentResponse {
+  id: string;
+  txnRef: string;
+  upiTxnId: string;
+  method: string;
+  status: 'SUCCESS' | 'FAILED' | string;
+  amountMinor: number;
+  taxMinor: number;
+  currency: string;
+  failureReason?: string;
+  orderNumber?: string;
+  orderStatus?: string;
+  storeId?: string;
+  storeName?: string;
+  sessionStatus?: string;
+  deviceLabel?: string;
+  createdAt: string;
+  completedAt?: string;
+}
+
+export interface AdminPaymentSummary {
+  totalTransactions: number;
+  successful: number;
+  failed: number;
+  cancelledSessions: number;
+  pendingSessions: number;
+  revenueMinor: number;
+  revenueTodayMinor: number;
+  successRate: number;
 }
 
 export interface InvoiceResponse {

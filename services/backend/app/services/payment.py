@@ -2,7 +2,7 @@ import secrets
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.exceptions import APIException
@@ -10,7 +10,10 @@ from app.models.order import Order
 from app.models.payment import PaymentSession
 from app.models.transaction import PaymentTransaction
 from app.models.user import User
+from app.schemas.common import Page
 from app.schemas.payment import (
+    AdminPaymentResponse,
+    AdminPaymentSummary,
     CustomerPaymentStatusResponse,
     PairedCheckoutResponse,
     PairedItemResponse,
@@ -226,6 +229,112 @@ class PaymentService:
             payment.order.status = order_status
         self.db.commit()
         return payment, event_type, txn
+
+    # -- admin monitoring -----------------------------------------------------
+
+    def admin_list_transactions(
+        self,
+        *,
+        status: str | None = None,
+        store_id: uuid.UUID | None = None,
+        page: int = 1,
+        size: int = 20,
+    ) -> Page[AdminPaymentResponse]:
+        stmt = (
+            select(PaymentTransaction)
+            .options(
+                selectinload(PaymentTransaction.payment_session).selectinload(PaymentSession.order),
+                selectinload(PaymentTransaction.payment_session).selectinload(PaymentSession.store),
+            )
+            .order_by(PaymentTransaction.created_at.desc())
+        )
+        if status:
+            stmt = stmt.where(PaymentTransaction.status == status.upper())
+        if store_id is not None:
+            stmt = stmt.join(
+                PaymentSession, PaymentTransaction.payment_session_id == PaymentSession.id
+            ).where(PaymentSession.store_id == store_id)
+
+        count_stmt = select(func.count()).select_from(PaymentTransaction)
+        if store_id is not None:
+            count_stmt = count_stmt.join(
+                PaymentSession, PaymentTransaction.payment_session_id == PaymentSession.id
+            ).where(PaymentSession.store_id == store_id)
+        total = self.db.scalar(count_stmt) or 0
+
+        rows = self.db.scalars(stmt.offset((page - 1) * size).limit(size)).all()
+        content = []
+        for t in rows:
+            ps = t.payment_session
+            order = ps.order if ps else None
+            content.append(
+                AdminPaymentResponse(
+                    id=t.id,
+                    txn_ref=t.txn_ref,
+                    upi_txn_id=t.upi_txn_id,
+                    method=t.method,
+                    status=t.status,
+                    amount_minor=t.amount_minor,
+                    tax_minor=t.tax_minor,
+                    currency=t.currency,
+                    failure_reason=t.failure_reason,
+                    order_number=order.order_number if order else None,
+                    order_status=order.status if order else None,
+                    store_id=ps.store_id if ps else None,
+                    store_name=ps.store.store_name if ps and ps.store else None,
+                    session_status=ps.status if ps else None,
+                    device_label=ps.device_label if ps else None,
+                    created_at=t.created_at,
+                    completed_at=t.completed_at,
+                )
+            )
+        return Page(
+            content=content,
+            page=page,
+            size=size,
+            total_elements=total,
+            total_pages=(total + size - 1) // size if size else 0,
+        )
+
+    def admin_summary(self) -> AdminPaymentSummary:
+        txn_total, txn_ok, txn_fail, revenue = self.db.execute(
+            select(
+                func.count(PaymentTransaction.id),
+                func.count(PaymentTransaction.id).filter(PaymentTransaction.status == "SUCCESS"),
+                func.count(PaymentTransaction.id).filter(PaymentTransaction.status == "FAILED"),
+                func.coalesce(
+                    func.sum(PaymentTransaction.amount_minor).filter(
+                        PaymentTransaction.status == "SUCCESS"
+                    ),
+                    0,
+                ),
+            )
+        ).one()
+
+        today_start = _now().replace(hour=0, minute=0, second=0, microsecond=0)
+        revenue_today = self.db.scalar(
+            select(func.coalesce(func.sum(PaymentTransaction.amount_minor), 0)).where(
+                PaymentTransaction.status == "SUCCESS",
+                PaymentTransaction.completed_at >= today_start,
+            )
+        ) or 0
+
+        session_counts = dict(
+            self.db.execute(
+                select(PaymentSession.status, func.count()).group_by(PaymentSession.status)
+            ).all()
+        )
+        attempted = txn_ok + txn_fail
+        return AdminPaymentSummary(
+            total_transactions=txn_total or 0,
+            successful=txn_ok or 0,
+            failed=txn_fail or 0,
+            cancelled_sessions=session_counts.get("CANCELLED", 0),
+            pending_sessions=session_counts.get("PENDING", 0) + session_counts.get("PAIRED", 0),
+            revenue_minor=int(revenue or 0),
+            revenue_today_minor=int(revenue_today or 0),
+            success_rate=round((txn_ok or 0) / attempted * 100, 1) if attempted else 0.0,
+        )
 
     # -- status ---------------------------------------------------------------
 

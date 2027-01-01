@@ -33,7 +33,6 @@ export function DashboardPage() {
   const trolleys = useAdminData((s) => s.trolleys);
 
   const totalRevenue = revenue?.reduce((s, d) => s + d.revenueMinor, 0) ?? 0;
-  const totalOrders = orders?.length ?? 0;
   const activeTrolleys = trolleys.filter((t) => t.status === 'active').length;
   const lowStock = Object.values(inventory).filter(
     (i) => i.onHand <= i.reorderLevel,
@@ -44,7 +43,7 @@ export function DashboardPage() {
     <div className="space-y-6">
       <PageHeader
         title="Dashboard"
-        description="FreshMart Downtown · live snapshot (simulated data)"
+        description="Store operations — orders & SmartCart Pay (live when backend is connected)"
       />
 
       {/* Stat cards */}
@@ -56,10 +55,10 @@ export function DashboardPage() {
           trend={{ value: '+12.4% vs last week', positive: true }}
         />
         <StatCard
-          label="Orders · 7d"
+          label="Orders"
           value={isLoading ? '…' : String(orders?.length ?? 0)}
           icon={ReceiptText}
-          hint={`${totalOrders} sessions processed`}
+          hint="Latest orders across stores"
         />
         <StatCard
           label="Active trolleys"

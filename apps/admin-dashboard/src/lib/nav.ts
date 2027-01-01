@@ -1,4 +1,5 @@
 import {
+  CreditCard,
   LayoutDashboard,
   Map,
   Package,
@@ -45,6 +46,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Operations',
     items: [
       { to: '/orders', label: 'Orders', icon: ReceiptText },
+      { to: '/payments', label: 'Payments', icon: CreditCard },
       { to: '/customers', label: 'Customers', icon: Users },
       { to: '/trolleys', label: 'Trolleys', icon: ShoppingBasket },
       { to: '/verify', label: 'Exit Verify', icon: QrCode },

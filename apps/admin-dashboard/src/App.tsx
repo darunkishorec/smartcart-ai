@@ -19,6 +19,9 @@ const InventoryPage = lazy(() =>
 const OrdersPage = lazy(() =>
   import('./pages/OrdersPage').then((m) => ({ default: m.OrdersPage })),
 );
+const PaymentsPage = lazy(() =>
+  import('./pages/PaymentsPage').then((m) => ({ default: m.PaymentsPage })),
+);
 const CustomersPage = lazy(() =>
   import('./pages/CustomersPage').then((m) => ({ default: m.CustomersPage })),
 );
@@ -75,6 +78,7 @@ export default function App() {
             <Route path="categories" element={lazyRoute(<CategoriesPage />)} />
             <Route path="inventory" element={lazyRoute(<InventoryPage />)} />
             <Route path="orders" element={lazyRoute(<OrdersPage />)} />
+            <Route path="payments" element={lazyRoute(<PaymentsPage />)} />
             <Route path="customers" element={lazyRoute(<CustomersPage />)} />
             <Route path="trolleys" element={lazyRoute(<TrolleysPage />)} />
             <Route path="layouts" element={lazyRoute(<LayoutsPage />)} />

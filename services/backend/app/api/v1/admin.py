@@ -10,10 +10,14 @@ from app.models.user import User
 from app.schemas.category import CategoryRequest, CategoryResponse
 from app.schemas.common import ApiEnvelope, Page
 from app.schemas.inventory import InventoryAdjustmentRequest, InventoryRequest, InventoryResponse
+from app.schemas.payment import AdminPaymentResponse, AdminPaymentSummary
 from app.schemas.product import ProductRequest, ProductResponse
+from app.schemas.shopping import OrderResponse
 from app.schemas.user import AdminUserUpdateRequest, UserResponse
 from app.services.inventory import InventoryService
+from app.services.payment import PaymentService
 from app.services.product import ProductService
+from app.services.shopping import ShoppingService
 from app.services.user import UserService
 
 router = APIRouter(tags=["admin"], dependencies=[Depends(require_roles("ADMIN", "STAFF"))])
@@ -138,6 +142,48 @@ def adjust_inventory(
         data=InventoryService(db).adjust(inventory_id, req.delta, req.reason, user.email),
         message="Inventory adjusted",
     )
+
+
+# ---------------------------------------------------------------------------
+# Orders & payments (SmartCart Pay monitoring)
+# ---------------------------------------------------------------------------
+
+
+@router.get("/admin/orders", response_model=ApiEnvelope[Page[OrderResponse]])
+def admin_list_orders(
+    status: str | None = Query(default=None),
+    store_id: uuid.UUID | None = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    size: int = Query(default=20, ge=1, le=200),
+    db: Session = Depends(get_db),
+) -> ApiEnvelope[Page[OrderResponse]]:
+    return ApiEnvelope(
+        data=ShoppingService(db).admin_list_orders(
+            status=status, store_id=store_id, page=page, size=size
+        ),
+        message="Orders retrieved",
+    )
+
+
+@router.get("/admin/payments", response_model=ApiEnvelope[Page[AdminPaymentResponse]])
+def admin_list_payments(
+    status: str | None = Query(default=None),
+    store_id: uuid.UUID | None = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    size: int = Query(default=20, ge=1, le=200),
+    db: Session = Depends(get_db),
+) -> ApiEnvelope[Page[AdminPaymentResponse]]:
+    return ApiEnvelope(
+        data=PaymentService(db).admin_list_transactions(
+            status=status, store_id=store_id, page=page, size=size
+        ),
+        message="Payments retrieved",
+    )
+
+
+@router.get("/admin/payments/summary", response_model=ApiEnvelope[AdminPaymentSummary])
+def admin_payments_summary(db: Session = Depends(get_db)) -> ApiEnvelope[AdminPaymentSummary]:
+    return ApiEnvelope(data=PaymentService(db).admin_summary(), message="Payment summary retrieved")
 
 
 # ---------------------------------------------------------------------------

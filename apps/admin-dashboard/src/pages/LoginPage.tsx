@@ -12,19 +12,13 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    // Simulated auth round-trip.
-    setTimeout(() => {
-      if (login(email, password)) {
-        setBusy(false);
-      } else {
-        setError('Invalid credentials. Use a demo account below.');
-        setBusy(false);
-      }
-    }, 400);
+    const ok = await login(email, password);
+    setBusy(false);
+    if (!ok) setError('Invalid credentials. Use a demo account below.');
   };
 
   return (
@@ -49,7 +43,7 @@ export function LoginPage() {
         >
           <h2 className="text-sm font-semibold">Sign in</h2>
           <p className="mb-4 mt-0.5 text-xs text-muted">
-            Demo mode — credentials are simulated until backend auth ships.
+            Backend auth when online — demo credentials work offline.
           </p>
 
           <label className="mb-1.5 block text-xs font-medium text-muted">Email</label>

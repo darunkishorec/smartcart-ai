@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.exceptions import APIException
@@ -13,6 +13,7 @@ from app.models.payment import PaymentSession
 from app.models.shopping import CartItem, ShoppingCart, ShoppingSession
 from app.models.store import Store, Trolley
 from app.models.user import User
+from app.schemas.common import Page
 from app.schemas.shopping import (
     CartItemResponse,
     CartResponse,
@@ -345,6 +346,41 @@ class ShoppingService:
         )
         return self._checkout_response(order, payment)
 
+    # -- admin ---------------------------------------------------------------
+
+    def admin_list_orders(
+        self,
+        *,
+        status: str | None = None,
+        store_id: uuid.UUID | None = None,
+        page: int = 1,
+        size: int = 20,
+    ) -> "Page[OrderResponse]":
+        base = select(Order)
+        if status:
+            base = base.where(Order.status == status.upper())
+        if store_id is not None:
+            base = base.where(Order.store_id == store_id)
+
+        total = self.db.scalar(select(func.count()).select_from(base.subquery())) or 0
+        orders = self.db.scalars(
+            base.options(
+                selectinload(Order.items),
+                selectinload(Order.store),
+                selectinload(Order.session).selectinload(ShoppingSession.trolley),
+            )
+            .order_by(Order.created_at.desc())
+            .offset((page - 1) * size)
+            .limit(size)
+        ).all()
+        return Page(
+            content=[self._order_response(o) for o in orders],
+            page=page,
+            size=size,
+            total_elements=total,
+            total_pages=(total + size - 1) // size if size else 0,
+        )
+
     def _order_response(self, order: Order) -> OrderResponse:
         return OrderResponse(
             id=order.id,
@@ -353,6 +389,11 @@ class ShoppingService:
             customer_id=order.customer_id,
             store_id=order.store_id,
             store_name=order.store.store_name if order.store else None,
+            trolley_code=(
+                order.session.trolley.trolley_code
+                if order.session and order.session.trolley
+                else None
+            ),
             subtotal=_dec(order.subtotal),
             discount=_dec(order.discount),
             tax=_dec(order.tax),

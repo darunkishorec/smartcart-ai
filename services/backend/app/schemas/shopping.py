@@ -92,6 +92,7 @@ class OrderResponse(BaseModel):
     customer_id: uuid.UUID | None = Field(default=None, alias="customerId")
     store_id: uuid.UUID | None = Field(default=None, alias="storeId")
     store_name: str | None = Field(default=None, alias="storeName")
+    trolley_code: str | None = Field(default=None, alias="trolleyCode")
     subtotal: str
     discount: str
     tax: str
