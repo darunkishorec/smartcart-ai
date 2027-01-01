@@ -9,7 +9,15 @@ from app.core.logging import configure_logging
 configure_logging()
 app = FastAPI(title="SmartCart AI API", version="0.1.0", description="Python backend for SmartCart AI.")
 settings = get_settings()
-app.add_middleware(CORSMiddleware, allow_origins=settings.origins, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.origins,
+    # Demo deployments: Vercel previews and Cloudflare quick tunnels.
+    allow_origin_regex=r"https://([a-z0-9-]+\.)*vercel\.app|https://[a-z0-9-]+\.trycloudflare\.com",
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.middleware("http")
