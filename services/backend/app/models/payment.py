@@ -43,3 +43,6 @@ class PaymentSession(UUIDPrimaryKey, TimestampMixin, Base):
     order: Mapped["Order"] = relationship()
     store: Mapped["Store"] = relationship()
     customer: Mapped["User | None"] = relationship()
+    transactions: Mapped[list["PaymentTransaction"]] = relationship(
+        back_populates="payment_session", cascade="all, delete-orphan"
+    )

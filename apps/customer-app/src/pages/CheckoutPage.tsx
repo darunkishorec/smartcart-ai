@@ -40,6 +40,7 @@ export function CheckoutPage() {
   const [checkout, setCheckout] = useState<CheckoutResponse | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [txnRef, setTxnRef] = useState<string | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const productById = new Map(products?.map((p) => [p.id, p]) ?? []);
@@ -79,6 +80,7 @@ export function CheckoutPage() {
     const poll = async () => {
       try {
         const status = await api.payments.status(paymentId);
+        if (status.transaction?.txnRef) setTxnRef(status.transaction.txnRef);
         if (status.status === 'PAIRED' && phase === 'waiting') setPhase('paired');
         if (status.status === 'COMPLETED') {
           stopPolling();
@@ -131,8 +133,10 @@ export function CheckoutPage() {
             type?: string;
             status?: string;
             orderStatus?: string | null;
+            txnRef?: string;
           };
           if (msg.type === 'ping') return;
+          if (msg.txnRef) setTxnRef(msg.txnRef);
           if (msg.type === 'payment.paired') applyStatus('PAIRED');
           else if (msg.type === 'payment.completed') applyStatus('COMPLETED');
           else if (msg.type === 'payment.failed') applyStatus('FAILED');
@@ -357,8 +361,15 @@ export function CheckoutPage() {
                 )}
 
                 {phase === 'completed' && (
-                  <div className="mt-4 flex items-center gap-2 text-sm font-medium text-success">
-                    <CheckCircle2 className="h-5 w-5" /> Payment confirmed — order {checkout?.orderNumber} is paid.
+                  <div className="mt-4">
+                    <p className="flex items-center gap-2 text-sm font-medium text-success">
+                      <CheckCircle2 className="h-5 w-5" /> Payment confirmed — order {checkout?.orderNumber} is paid.
+                    </p>
+                    {txnRef && (
+                      <p className="mt-1.5 font-mono text-xs text-muted">
+                        Transaction ref: {txnRef}
+                      </p>
+                    )}
                   </div>
                 )}
               </div>

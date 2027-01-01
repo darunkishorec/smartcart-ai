@@ -66,10 +66,18 @@ async def payment_outcome(
     provider-verified callbacks before any real money moves.
     """
     service = PaymentService(db)
-    payment, event_type = service.complete_by_viewer(
+    payment, event_type, txn = service.complete_by_viewer(
         viewer_token, req.result.upper(), req.reason
     )
-    await manager.broadcast(_channel(payment.id), _broadcast_event(payment, event_type))
+    extra = {}
+    if txn is not None:
+        extra = {
+            "txnRef": txn.txn_ref,
+            "upiTxnId": txn.upi_txn_id,
+            "amountMinor": txn.amount_minor,
+            "method": txn.method,
+        }
+    await manager.broadcast(_channel(payment.id), _broadcast_event(payment, event_type, **extra))
     return ApiEnvelope(data=service.describe(payment))
 
 

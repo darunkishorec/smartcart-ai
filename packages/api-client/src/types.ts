@@ -313,8 +313,23 @@ export type PaymentSessionStatus =
   | 'PENDING'
   | 'PAIRED'
   | 'COMPLETED'
+  | 'FAILED'
   | 'EXPIRED'
   | 'CANCELLED';
+
+export interface TransactionResponse {
+  id: string;
+  txnRef: string;
+  upiTxnId: string;
+  method: string;
+  status: 'SUCCESS' | 'FAILED' | string;
+  amountMinor: number;
+  taxMinor: number;
+  currency: string;
+  failureReason?: string;
+  createdAt: string;
+  completedAt?: string;
+}
 
 export interface PaymentStatusResponse {
   paymentSessionId: string;
@@ -327,6 +342,7 @@ export interface PaymentStatusResponse {
   pairedAt?: string;
   expiresAt?: string;
   completedAt?: string;
+  transaction?: TransactionResponse | null;
 }
 
 export interface CustomerPaymentStatusResponse extends PaymentStatusResponse {

@@ -8,12 +8,14 @@ from sqlalchemy.orm import Session, selectinload
 from app.core.exceptions import APIException
 from app.models.order import Order
 from app.models.payment import PaymentSession
+from app.models.transaction import PaymentTransaction
 from app.models.user import User
 from app.schemas.payment import (
     CustomerPaymentStatusResponse,
     PairedCheckoutResponse,
     PairedItemResponse,
     PaymentStatusResponse,
+    TransactionResponse,
 )
 from app.services.shopping import _dec, _minor, hash_token
 
@@ -137,8 +139,8 @@ class PaymentService:
             ],
         )
 
-    # -- simulated payment outcome (Phase 04 demo; Phase 05 replaces with
-    #    provider-verified confirmation) ------------------------------------
+    # -- simulated payment outcome (Phase 05 demo; provider-verified
+    #    confirmation replaces client-claimed outcomes before real money)
 
     OUTCOME_MAP = {
         "SUCCESS": ("COMPLETED", "PAID", "payment.completed"),
@@ -146,15 +148,54 @@ class PaymentService:
         "CANCELLED": ("CANCELLED", None, "payment.cancelled"),
     }
 
+    # States that can never change again. FAILED stays retryable — a new
+    # Pay press creates a fresh transaction attempt on the same session.
+    TERMINAL_STATUSES = ("COMPLETED", "CANCELLED", "EXPIRED")
+
+    @staticmethod
+    def _txn_ref() -> str:
+        return f"SCP-{secrets.token_hex(3).upper()}-{int(_now().timestamp()) % 100000:05d}"
+
+    @staticmethod
+    def _upi_txn_id() -> str:
+        return str(secrets.randbelow(10**12)).zfill(12)
+
+    def _record_attempt(
+        self, payment: PaymentSession, succeeded: bool, reason: str | None
+    ) -> PaymentTransaction:
+        order = payment.order
+        txn = PaymentTransaction(
+            payment_session_id=payment.id,
+            order_id=order.id if order else None,
+            txn_ref=self._txn_ref(),
+            upi_txn_id=self._upi_txn_id(),
+            method="UPI",
+            status="SUCCESS" if succeeded else "FAILED",
+            amount_minor=_minor(order.total) if order else 0,
+            tax_minor=_minor(order.tax) if order else 0,
+            currency="INR",
+            failure_reason=None if succeeded else (reason or "Payment failed")[:300],
+            completed_at=_now(),
+        )
+        self.db.add(txn)
+        return txn
+
+    def _latest_transaction(self, payment: PaymentSession) -> PaymentTransaction | None:
+        return self.db.scalar(
+            select(PaymentTransaction)
+            .where(PaymentTransaction.payment_session_id == payment.id)
+            .order_by(PaymentTransaction.created_at.desc())
+            .limit(1)
+        )
+
     def complete_by_viewer(
         self, viewer_token: str, result: str, reason: str | None = None
-    ) -> tuple[PaymentSession, str]:
+    ) -> tuple[PaymentSession, str, PaymentTransaction | None]:
         """Record a payment outcome presented by the paired device.
 
-        SIMULATED until the payment-provider phase: this endpoint trusts
-        the paired device's claim. It exists so the WebSocket flow can be
-        exercised end-to-end; Phase 05 will gate PAID transitions on
-        provider-verified callbacks instead.
+        SIMULATED: trusts the paired device's claim so the WebSocket flow
+        can be exercised end-to-end. COMPLETED/CANCELLED/EXPIRED are
+        immutable; FAILED may be retried (each attempt = new transaction).
         """
         if result not in self.OUTCOME_MAP:
             raise APIException(400, "INVALID_OUTCOME", "result must be SUCCESS, FAILED or CANCELLED")
@@ -171,24 +212,43 @@ class PaymentService:
             raise APIException(404, "INVALID_VIEWER_TOKEN", "Unknown payment session")
 
         self._expire_if_needed(payment)
-        if payment.status in ("COMPLETED", "FAILED", "CANCELLED"):
-            # Idempotent: terminal states never change.
-            return payment, "payment.status"
-        if payment.status == "EXPIRED":
-            raise APIException(410, "QR_EXPIRED", "This checkout QR has expired")
+        if payment.status in self.TERMINAL_STATUSES:
+            # Idempotent: terminal states never change (no double-charge).
+            return payment, "payment.status", self._latest_transaction(payment)
 
         payment_status, order_status, event_type = self.OUTCOME_MAP[result]
+        txn = None
+        if result in ("SUCCESS", "FAILED"):
+            txn = self._record_attempt(payment, result == "SUCCESS", reason)
         payment.status = payment_status
         payment.completed_at = _now()
         if order_status and payment.order is not None:
             payment.order.status = order_status
         self.db.commit()
-        return payment, event_type
+        return payment, event_type, txn
 
     # -- status ---------------------------------------------------------------
 
     def describe(self, payment: PaymentSession) -> PaymentStatusResponse:
         return self._status_response(payment)
+
+    @staticmethod
+    def _txn_schema(txn: PaymentTransaction | None) -> TransactionResponse | None:
+        if txn is None:
+            return None
+        return TransactionResponse(
+            id=txn.id,
+            txn_ref=txn.txn_ref,
+            upi_txn_id=txn.upi_txn_id,
+            method=txn.method,
+            status=txn.status,
+            amount_minor=txn.amount_minor,
+            tax_minor=txn.tax_minor,
+            currency=txn.currency,
+            failure_reason=txn.failure_reason,
+            created_at=txn.created_at,
+            completed_at=txn.completed_at,
+        )
 
     def _status_response(self, payment: PaymentSession) -> PaymentStatusResponse:
         order = payment.order
@@ -203,6 +263,7 @@ class PaymentService:
             paired_at=payment.paired_at,
             expires_at=payment.expires_at,
             completed_at=payment.completed_at,
+            transaction=self._txn_schema(self._latest_transaction(payment)),
         )
 
     def viewer_status(self, viewer_token: str) -> PaymentStatusResponse:

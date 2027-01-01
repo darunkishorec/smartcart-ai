@@ -46,6 +46,22 @@ class OutcomeRequest(BaseModel):
     reason: str | None = Field(default=None, max_length=300)
 
 
+class TransactionResponse(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: uuid.UUID
+    txn_ref: str = Field(alias="txnRef")
+    upi_txn_id: str = Field(alias="upiTxnId")
+    method: str
+    status: str
+    amount_minor: int = Field(alias="amountMinor")
+    tax_minor: int = Field(alias="taxMinor")
+    currency: str
+    failure_reason: str | None = Field(default=None, alias="failureReason")
+    created_at: datetime = Field(alias="createdAt")
+    completed_at: datetime | None = Field(default=None, alias="completedAt")
+
+
 class PaymentStatusResponse(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
@@ -59,6 +75,7 @@ class PaymentStatusResponse(BaseModel):
     paired_at: datetime | None = Field(default=None, alias="pairedAt")
     expires_at: datetime | None = Field(default=None, alias="expiresAt")
     completed_at: datetime | None = Field(default=None, alias="completedAt")
+    transaction: TransactionResponse | None = None
 
 
 class CustomerPaymentStatusResponse(PaymentStatusResponse):
