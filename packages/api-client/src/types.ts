@@ -263,6 +263,76 @@ export interface OrderResponse {
   createdAt: string;
 }
 
+export interface PaymentSessionInfo {
+  id: string;
+  status: string;
+  qrPayload: string;
+  expiresAt: string;
+}
+
+export interface CheckoutResponse extends OrderResponse {
+  paymentSession: PaymentSessionInfo;
+}
+
+// ---------------------------------------------------------------------------
+// SmartCart Pay — QR checkout pairing
+// ---------------------------------------------------------------------------
+
+export interface PaymentPairRequest {
+  token: string;
+  deviceLabel?: string;
+}
+
+export interface PairedItemResponse {
+  name: string;
+  quantity: number;
+  unitPriceMinor: number;
+  lineTotalMinor: number;
+}
+
+export interface PairedCheckoutResponse {
+  paymentSessionId: string;
+  viewerToken: string;
+  storeName: string;
+  storeId: string;
+  orderNumber: string;
+  sessionId?: string;
+  expiresAt: string;
+  currency: string;
+  subtotal: string;
+  tax: string;
+  total: string;
+  subtotalMinor: number;
+  taxMinor: number;
+  totalMinor: number;
+  status: string;
+  items: PairedItemResponse[];
+}
+
+export type PaymentSessionStatus =
+  | 'PENDING'
+  | 'PAIRED'
+  | 'COMPLETED'
+  | 'EXPIRED'
+  | 'CANCELLED';
+
+export interface PaymentStatusResponse {
+  paymentSessionId: string;
+  status: PaymentSessionStatus | string;
+  orderStatus?: string;
+  orderNumber?: string;
+  storeName?: string;
+  totalMinor?: number;
+  currency: string;
+  pairedAt?: string;
+  expiresAt?: string;
+  completedAt?: string;
+}
+
+export interface CustomerPaymentStatusResponse extends PaymentStatusResponse {
+  qrPayload?: string;
+}
+
 // ---------------------------------------------------------------------------
 // Scanner
 // ---------------------------------------------------------------------------

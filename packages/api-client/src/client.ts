@@ -3,6 +3,8 @@ import type {
   CartResponse,
   CategoryRequest,
   CategoryResponse,
+  CheckoutResponse,
+  CustomerPaymentStatusResponse,
   InventoryAdjustmentRequest,
   InventoryRequest,
   InventoryResponse,
@@ -11,6 +13,9 @@ import type {
   LoginRequest,
   OrderResponse,
   Page,
+  PairedCheckoutResponse,
+  PaymentPairRequest,
+  PaymentStatusResponse,
   ProductRequest,
   ProductResponse,
   RegisterRequest,
@@ -388,7 +393,20 @@ export class SmartCartApi {
     adminList: (params: { page?: number; size?: number }, signal?: AbortSignal) =>
       this.http.get<Page<OrderResponse>>('/admin/orders', params, signal),
     checkout: (sessionId: string, signal?: AbortSignal) =>
-      this.http.post<OrderResponse>(`/sessions/${sessionId}/checkout`, {}, signal),
+      this.http.post<CheckoutResponse>(`/sessions/${sessionId}/checkout`, {}, signal),
+  };
+
+  // -- SmartCart Pay QR pairing ------------------------------------------------
+  payments = {
+    /** Mobile app: exchange a scanned QR token for server-authoritative checkout details. */
+    pair: (req: PaymentPairRequest, signal?: AbortSignal) =>
+      this.http.publicPost<PairedCheckoutResponse>('/payments/pair', req, signal),
+    /** Mobile app: poll pairing/payment status with the viewer token (unauthenticated). */
+    viewerStatus: (viewerToken: string, signal?: AbortSignal) =>
+      this.http.get<PaymentStatusResponse>(`/payments/viewer/${encodeURIComponent(viewerToken)}`, undefined, signal),
+    /** Customer: status + QR payload for their checkout (authenticated). */
+    status: (paymentSessionId: string, signal?: AbortSignal) =>
+      this.http.get<CustomerPaymentStatusResponse>(`/payments/${paymentSessionId}`, undefined, signal),
   };
 
   // -- trolleys & users ---------------------------------------------------------
