@@ -349,6 +349,40 @@ export interface CustomerPaymentStatusResponse extends PaymentStatusResponse {
   qrPayload?: string;
 }
 
+export interface InvoiceItemResponse {
+  name: string;
+  quantity: number;
+  unitPriceMinor: number;
+  lineTotalMinor: number;
+  gstRate?: string;
+}
+
+export interface InvoiceTransactionInfo {
+  txnRef: string;
+  upiTxnId?: string;
+  method: string;
+  paidAt: string;
+}
+
+export interface InvoiceResponse {
+  id: string;
+  invoiceNumber: string;
+  orderNumber: string;
+  storeName: string;
+  storeAddress?: string;
+  storeGstin: string;
+  issuedAt: string;
+  currency: string;
+  subtotalMinor: number;
+  cgstMinor: number;
+  sgstMinor: number;
+  taxMinor: number;
+  totalMinor: number;
+  items: InvoiceItemResponse[];
+  transaction?: InvoiceTransactionInfo | null;
+  billQrPayload: string;
+}
+
 // ---------------------------------------------------------------------------
 // Scanner
 // ---------------------------------------------------------------------------

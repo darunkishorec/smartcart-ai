@@ -8,6 +8,7 @@ import type {
   InventoryAdjustmentRequest,
   InventoryRequest,
   InventoryResponse,
+  InvoiceResponse,
   LayoutDocumentRequest,
   LayoutViewResponse,
   LoginRequest,
@@ -415,6 +416,12 @@ export class SmartCartApi {
     /** Customer: status + QR payload for their checkout (authenticated). */
     status: (paymentSessionId: string, signal?: AbortSignal) =>
       this.http.get<CustomerPaymentStatusResponse>(`/payments/${paymentSessionId}`, undefined, signal),
+    /** Customer: GST invoice for their checkout (authenticated, issued after payment). */
+    invoice: (paymentSessionId: string, signal?: AbortSignal) =>
+      this.http.get<InvoiceResponse>(`/payments/${paymentSessionId}/invoice`, undefined, signal),
+    /** Paired device: GST invoice via viewer token (issued after payment). */
+    viewerInvoice: (viewerToken: string, signal?: AbortSignal) =>
+      this.http.get<InvoiceResponse>(`/payments/viewer/${encodeURIComponent(viewerToken)}/invoice`, undefined, signal),
     /** Paired device: report a simulated payment outcome (Phase 04 demo path). */
     outcome: (viewerToken: string, result: 'SUCCESS' | 'FAILED' | 'CANCELLED', reason?: string, signal?: AbortSignal) =>
       this.http.publicPost<PaymentStatusResponse>(
@@ -428,6 +435,13 @@ export class SmartCartApi {
     /** WebSocket URL for the customer checkout screen (JWT auth). */
     customerSocketUrl: (paymentSessionId: string, accessToken: string): string =>
       wsUrl(this.baseUrl, `/payments/ws/${paymentSessionId}?token=${encodeURIComponent(accessToken)}`),
+  };
+
+  // -- invoices ---------------------------------------------------------------
+  invoices = {
+    /** Public bill-QR verification lookup by invoice number. */
+    get: (invoiceNumber: string, signal?: AbortSignal) =>
+      this.http.get<InvoiceResponse>(`/invoices/${encodeURIComponent(invoiceNumber)}`, undefined, signal),
   };
 
   // -- trolleys & users ---------------------------------------------------------

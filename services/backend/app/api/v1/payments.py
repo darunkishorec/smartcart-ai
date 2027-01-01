@@ -8,6 +8,7 @@ from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.models.user import User
 from app.schemas.common import ApiEnvelope
+from app.schemas.invoice import InvoiceResponse
 from app.schemas.payment import (
     CustomerPaymentStatusResponse,
     OutcomeRequest,
@@ -15,6 +16,7 @@ from app.schemas.payment import (
     PairRequest,
     PaymentStatusResponse,
 )
+from app.services.invoice import InvoiceService
 from app.services.payment import PaymentService
 from app.websocket.manager import manager
 
@@ -88,6 +90,28 @@ def viewer_status(
 ) -> ApiEnvelope[PaymentStatusResponse]:
     """Status polling fallback for the paired mobile device."""
     return ApiEnvelope(data=PaymentService(db).viewer_status(viewer_token))
+
+
+@router.get("/viewer/{viewer_token}/invoice", response_model=ApiEnvelope[InvoiceResponse])
+def viewer_invoice(
+    viewer_token: str,
+    db: Session = Depends(get_db),
+) -> ApiEnvelope[InvoiceResponse]:
+    """GST invoice for the paired device — issued only after successful payment."""
+    invoice = InvoiceService(db).for_viewer_token(viewer_token)
+    return ApiEnvelope(data=InvoiceService(db).to_response(invoice))
+
+
+@router.get("/{payment_session_id}/invoice", response_model=ApiEnvelope[InvoiceResponse])
+def customer_invoice(
+    payment_session_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> ApiEnvelope[InvoiceResponse]:
+    """GST invoice for the customer who owns the checkout."""
+    service = InvoiceService(db)
+    invoice = service.for_payment_session(payment_session_id, user)
+    return ApiEnvelope(data=service.to_response(invoice))
 
 
 @router.get("/{payment_session_id}", response_model=ApiEnvelope[CustomerPaymentStatusResponse])

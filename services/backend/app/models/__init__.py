@@ -1,5 +1,6 @@
 from app.models.catalog import Category, Product
 from app.models.inventory import Inventory, InventoryAdjustment
+from app.models.invoice import Invoice
 from app.models.order import Order, OrderItem
 from app.models.payment import PaymentSession
 from app.models.transaction import PaymentTransaction
@@ -13,6 +14,7 @@ __all__ = [
     "Product",
     "Inventory",
     "InventoryAdjustment",
+    "Invoice",
     "Order",
     "OrderItem",
     "PaymentSession",

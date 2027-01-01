@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import { ArrowLeft, CheckCircle2, Loader2, QrCode, RefreshCw, ShoppingBag, Smartphone, XCircle } from 'lucide-react';
 import QRCode from 'qrcode';
 import { Badge, Button, Card } from '@smartcart/ui';
-import type { CheckoutResponse } from '@smartcart/api-client';
+import type { CheckoutResponse, InvoiceResponse } from '@smartcart/api-client';
 import { catalogService } from '../services/catalog.service';
 import { api, customerTokenStore } from '../services/api';
 import { ensureBackendSession, endBackendSession } from '../services/sessionSync.service';
@@ -41,6 +41,8 @@ export function CheckoutPage() {
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [txnRef, setTxnRef] = useState<string | null>(null);
+  const [invoice, setInvoice] = useState<InvoiceResponse | null>(null);
+  const [billQrDataUrl, setBillQrDataUrl] = useState<string | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const productById = new Map(products?.map((p) => [p.id, p]) ?? []);
@@ -158,6 +160,26 @@ export function CheckoutPage() {
       ws?.close();
     };
   }, [phase, checkout, clearCart]);
+
+  // Once paid, fetch the GST invoice and render its bill QR.
+  useEffect(() => {
+    const paymentId = checkout?.paymentSession?.id;
+    if (phase !== 'completed' || !paymentId || invoice) return;
+    api.payments
+      .invoice(paymentId)
+      .then(async (inv) => {
+        setInvoice(inv);
+        const url = await QRCode.toDataURL(inv.billQrPayload, {
+          width: 200,
+          margin: 1,
+          color: { dark: '#1c1917', light: '#ffffff' },
+        });
+        setBillQrDataUrl(url);
+      })
+      .catch(() => {
+        /* invoice endpoint unavailable — payment still confirmed */
+      });
+  }, [phase, checkout, invoice]);
 
   const startPayment = async () => {
     setPhase('creating');
@@ -369,6 +391,29 @@ export function CheckoutPage() {
                       <p className="mt-1.5 font-mono text-xs text-muted">
                         Transaction ref: {txnRef}
                       </p>
+                    )}
+                    {invoice && (
+                      <div className="mt-4 flex items-center gap-4 rounded-xl border border-border bg-fill p-3">
+                        {billQrDataUrl && (
+                          <img
+                            src={billQrDataUrl}
+                            alt="Bill verification QR"
+                            className="h-24 w-24 rounded-lg bg-white p-1"
+                          />
+                        )}
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold">GST invoice {invoice.invoiceNumber}</p>
+                          <p className="mt-0.5 text-xs text-muted">
+                            {invoice.storeName} · {invoice.orderNumber}
+                          </p>
+                          <p className="mt-1 text-xs font-semibold tabular-nums">
+                            {formatPrice(invoice.totalMinor)} incl. GST
+                          </p>
+                          <p className="mt-1 text-[11px] text-muted">
+                            Scan the QR to verify this bill
+                          </p>
+                        </div>
+                      </div>
                     )}
                   </div>
                 )}

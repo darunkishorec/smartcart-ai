@@ -4,6 +4,7 @@ from app.api.v1.admin import router as admin_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.categories import router as categories_router
 from app.api.v1.health import router as health_router
+from app.api.v1.invoices import router as invoices_router
 from app.api.v1.payments import router as payments_router
 from app.api.v1.products import router as products_router
 from app.api.v1.scanner import router as scanner_router
@@ -24,4 +25,5 @@ api_router.include_router(admin_router)
 api_router.include_router(sessions_router)
 api_router.include_router(cart_router)
 api_router.include_router(payments_router)
+api_router.include_router(invoices_router)
 api_router.include_router(ws_router)
