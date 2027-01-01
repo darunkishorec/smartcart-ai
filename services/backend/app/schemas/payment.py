@@ -41,6 +41,11 @@ class PairedCheckoutResponse(BaseModel):
     items: list[PairedItemResponse]
 
 
+class OutcomeRequest(BaseModel):
+    result: str = Field(min_length=3, max_length=12)  # SUCCESS | FAILED | CANCELLED
+    reason: str | None = Field(default=None, max_length=300)
+
+
 class PaymentStatusResponse(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 

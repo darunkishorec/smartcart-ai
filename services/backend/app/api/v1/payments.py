@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
@@ -9,23 +10,67 @@ from app.models.user import User
 from app.schemas.common import ApiEnvelope
 from app.schemas.payment import (
     CustomerPaymentStatusResponse,
+    OutcomeRequest,
     PairedCheckoutResponse,
     PairRequest,
     PaymentStatusResponse,
 )
 from app.services.payment import PaymentService
+from app.websocket.manager import manager
 
 router = APIRouter(prefix="/payments", tags=["payments"])
 
 
+def _channel(payment_session_id: uuid.UUID) -> str:
+    return f"payment:{payment_session_id}"
+
+
+def _broadcast_event(payment, event_type: str, **extra) -> dict:
+    order = payment.order
+    return {
+        "type": event_type,
+        "paymentSessionId": str(payment.id),
+        "status": payment.status,
+        "orderStatus": order.status if order else None,
+        "orderNumber": order.order_number if order else None,
+        "storeName": payment.store.store_name if payment.store else None,
+        "at": datetime.now(timezone.utc).isoformat(),
+        **extra,
+    }
+
+
 @router.post("/pair", response_model=ApiEnvelope[PairedCheckoutResponse])
-def pair_checkout(
+async def pair_checkout(
     req: PairRequest,
     db: Session = Depends(get_db),
 ) -> ApiEnvelope[PairedCheckoutResponse]:
     """Mobile pairing — the QR token is the credential; no user auth required."""
-    result = PaymentService(db).pair(req.token, req.device_label)
+    service = PaymentService(db)
+    result = service.pair(req.token, req.device_label)
+    payment = service._load_with_order(result.payment_session_id)
+    await manager.broadcast(
+        _channel(payment.id), _broadcast_event(payment, "payment.paired")
+    )
     return ApiEnvelope(data=result, message="Checkout paired")
+
+
+@router.post("/viewer/{viewer_token}/outcome", response_model=ApiEnvelope[PaymentStatusResponse])
+async def payment_outcome(
+    viewer_token: str,
+    req: OutcomeRequest,
+    db: Session = Depends(get_db),
+) -> ApiEnvelope[PaymentStatusResponse]:
+    """SIMULATED payment outcome from the paired device.
+
+    Phase 04 demo path — Phase 05 replaces client-claimed outcomes with
+    provider-verified callbacks before any real money moves.
+    """
+    service = PaymentService(db)
+    payment, event_type = service.complete_by_viewer(
+        viewer_token, req.result.upper(), req.reason
+    )
+    await manager.broadcast(_channel(payment.id), _broadcast_event(payment, event_type))
+    return ApiEnvelope(data=service.describe(payment))
 
 
 @router.get("/viewer/{viewer_token}", response_model=ApiEnvelope[PaymentStatusResponse])
@@ -33,7 +78,7 @@ def viewer_status(
     viewer_token: str,
     db: Session = Depends(get_db),
 ) -> ApiEnvelope[PaymentStatusResponse]:
-    """Status polling for the paired mobile device (viewer token is the credential)."""
+    """Status polling fallback for the paired mobile device."""
     return ApiEnvelope(data=PaymentService(db).viewer_status(viewer_token))
 
 

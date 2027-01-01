@@ -10,6 +10,7 @@ from app.api.v1.scanner import router as scanner_router
 from app.api.v1.sessions import cart_router, router as sessions_router
 from app.api.v1.stores import router as stores_router
 from app.api.v1.users import router as users_router
+from app.api.v1.ws import router as ws_router
 
 api_router = APIRouter()
 api_router.include_router(health_router)
@@ -23,3 +24,4 @@ api_router.include_router(admin_router)
 api_router.include_router(sessions_router)
 api_router.include_router(cart_router)
 api_router.include_router(payments_router)
+api_router.include_router(ws_router)

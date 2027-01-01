@@ -7,7 +7,7 @@ import QRCode from 'qrcode';
 import { Badge, Button, Card } from '@smartcart/ui';
 import type { CheckoutResponse } from '@smartcart/api-client';
 import { catalogService } from '../services/catalog.service';
-import { api } from '../services/api';
+import { api, customerTokenStore } from '../services/api';
 import { ensureBackendSession, endBackendSession } from '../services/sessionSync.service';
 import { cartTotals, useCartStore } from '../stores/cart.store';
 import { useSessionStore } from '../stores/session.store';
@@ -20,6 +20,7 @@ type PayPhase =
   | 'waiting'
   | 'paired'
   | 'completed'
+  | 'failed'
   | 'expired'
   | 'error';
 
@@ -95,6 +96,63 @@ export function CheckoutPage() {
     poll();
     pollRef.current = setInterval(poll, POLL_INTERVAL_MS);
     return stopPolling;
+  }, [phase, checkout, clearCart]);
+
+  // Live updates over WebSocket; REST polling above remains as fallback.
+  useEffect(() => {
+    if ((phase !== 'waiting' && phase !== 'paired') || !checkout?.paymentSession?.id) return;
+    const token = customerTokenStore.getAccessToken();
+    if (!token) return;
+
+    const url = api.payments.customerSocketUrl(checkout.paymentSession.id, token);
+    let ws: WebSocket | null = null;
+    let closed = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+
+    const applyStatus = (status: string | undefined, orderStatus?: string | null) => {
+      if (status === 'PAIRED') setPhase((p) => (p === 'waiting' ? 'paired' : p));
+      else if (status === 'COMPLETED' || orderStatus === 'PAID') {
+        setPhase('completed');
+        clearCart();
+        void endBackendSession();
+      } else if (status === 'FAILED') {
+        setPhase('failed');
+      } else if (status === 'EXPIRED' || status === 'CANCELLED') {
+        setPhase('expired');
+      }
+    };
+
+    const connect = () => {
+      if (closed) return;
+      ws = new WebSocket(url);
+      ws.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(event.data as string) as {
+            type?: string;
+            status?: string;
+            orderStatus?: string | null;
+          };
+          if (msg.type === 'ping') return;
+          if (msg.type === 'payment.paired') applyStatus('PAIRED');
+          else if (msg.type === 'payment.completed') applyStatus('COMPLETED');
+          else if (msg.type === 'payment.failed') applyStatus('FAILED');
+          else if (msg.type === 'payment.cancelled') applyStatus('CANCELLED');
+          else applyStatus(msg.status, msg.orderStatus);
+        } catch {
+          /* ignore malformed frames */
+        }
+      };
+      ws.onclose = () => {
+        if (!closed) retry = setTimeout(connect, 3000);
+      };
+    };
+    connect();
+
+    return () => {
+      closed = true;
+      if (retry) clearTimeout(retry);
+      ws?.close();
+    };
   }, [phase, checkout, clearCart]);
 
   const startPayment = async () => {
@@ -272,6 +330,17 @@ export function CheckoutPage() {
 
                     <Button variant="outline" className="mt-4" onClick={resetPayment}>
                       <RefreshCw className="mr-1.5 h-4 w-4" /> Cancel &amp; generate new QR
+                    </Button>
+                  </div>
+                )}
+
+                {phase === 'failed' && (
+                  <div className="mt-4">
+                    <p className="flex items-center gap-1.5 text-sm text-danger">
+                      <XCircle className="h-4 w-4" /> Payment failed on the customer&apos;s device.
+                    </p>
+                    <Button className="mt-3" onClick={resetPayment}>
+                      Generate new QR
                     </Button>
                   </div>
                 )}

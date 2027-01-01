@@ -286,11 +286,19 @@ export interface SmartCartApiOptions extends ApiClientOptions {}
  * Domain service layer over ApiClient. All methods return the unwrapped
  * `data` payload (or `Page<T>` for paginated endpoints).
  */
+/** Convert the REST base URL (…/api/v1) into a WebSocket base URL. */
+function wsUrl(baseUrl: string, path: string): string {
+  const wsBase = baseUrl.replace(/^http/, 'ws');
+  return `${wsBase}${path}`;
+}
+
 export class SmartCartApi {
   private readonly http: ApiClient;
+  private readonly baseUrl: string;
 
   constructor(options: SmartCartApiOptions) {
     this.http = new ApiClient(options);
+    this.baseUrl = options.baseUrl.replace(/\/+$/, '');
   }
 
   // -- auth ---------------------------------------------------------------
@@ -407,6 +415,19 @@ export class SmartCartApi {
     /** Customer: status + QR payload for their checkout (authenticated). */
     status: (paymentSessionId: string, signal?: AbortSignal) =>
       this.http.get<CustomerPaymentStatusResponse>(`/payments/${paymentSessionId}`, undefined, signal),
+    /** Paired device: report a simulated payment outcome (Phase 04 demo path). */
+    outcome: (viewerToken: string, result: 'SUCCESS' | 'FAILED' | 'CANCELLED', reason?: string, signal?: AbortSignal) =>
+      this.http.publicPost<PaymentStatusResponse>(
+        `/payments/viewer/${encodeURIComponent(viewerToken)}/outcome`,
+        { result, reason },
+        signal,
+      ),
+    /** WebSocket URL for the paired mobile device (viewer token auth). */
+    viewerSocketUrl: (viewerToken: string): string =>
+      wsUrl(this.baseUrl, `/payments/ws/viewer?token=${encodeURIComponent(viewerToken)}`),
+    /** WebSocket URL for the customer checkout screen (JWT auth). */
+    customerSocketUrl: (paymentSessionId: string, accessToken: string): string =>
+      wsUrl(this.baseUrl, `/payments/ws/${paymentSessionId}?token=${encodeURIComponent(accessToken)}`),
   };
 
   // -- trolleys & users ---------------------------------------------------------

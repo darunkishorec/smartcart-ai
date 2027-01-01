@@ -137,7 +137,58 @@ class PaymentService:
             ],
         )
 
+    # -- simulated payment outcome (Phase 04 demo; Phase 05 replaces with
+    #    provider-verified confirmation) ------------------------------------
+
+    OUTCOME_MAP = {
+        "SUCCESS": ("COMPLETED", "PAID", "payment.completed"),
+        "FAILED": ("FAILED", "PAYMENT_FAILED", "payment.failed"),
+        "CANCELLED": ("CANCELLED", None, "payment.cancelled"),
+    }
+
+    def complete_by_viewer(
+        self, viewer_token: str, result: str, reason: str | None = None
+    ) -> tuple[PaymentSession, str]:
+        """Record a payment outcome presented by the paired device.
+
+        SIMULATED until the payment-provider phase: this endpoint trusts
+        the paired device's claim. It exists so the WebSocket flow can be
+        exercised end-to-end; Phase 05 will gate PAID transitions on
+        provider-verified callbacks instead.
+        """
+        if result not in self.OUTCOME_MAP:
+            raise APIException(400, "INVALID_OUTCOME", "result must be SUCCESS, FAILED or CANCELLED")
+
+        payment = self.db.scalar(
+            select(PaymentSession)
+            .options(
+                selectinload(PaymentSession.order),
+                selectinload(PaymentSession.store),
+            )
+            .where(PaymentSession.viewer_token_hash == hash_token(viewer_token))
+        )
+        if payment is None:
+            raise APIException(404, "INVALID_VIEWER_TOKEN", "Unknown payment session")
+
+        self._expire_if_needed(payment)
+        if payment.status in ("COMPLETED", "FAILED", "CANCELLED"):
+            # Idempotent: terminal states never change.
+            return payment, "payment.status"
+        if payment.status == "EXPIRED":
+            raise APIException(410, "QR_EXPIRED", "This checkout QR has expired")
+
+        payment_status, order_status, event_type = self.OUTCOME_MAP[result]
+        payment.status = payment_status
+        payment.completed_at = _now()
+        if order_status and payment.order is not None:
+            payment.order.status = order_status
+        self.db.commit()
+        return payment, event_type
+
     # -- status ---------------------------------------------------------------
+
+    def describe(self, payment: PaymentSession) -> PaymentStatusResponse:
+        return self._status_response(payment)
 
     def _status_response(self, payment: PaymentSession) -> PaymentStatusResponse:
         order = payment.order
