@@ -1,6 +1,6 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls } from '@react-three/drei';
+import { OrbitControls, Stats } from '@react-three/drei';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { cartSimulation } from '../../services/cartSimulationService';
@@ -33,6 +33,7 @@ export function IsometricStore() {
   const filter = useStoreMapUi((s) => s.filter);
   const showCarts = useStoreMapUi((s) => s.showCarts);
   const showRoof = useStoreMapUi((s) => s.showRoof);
+  const showPerf = useStoreMapUi((s) => s.showPerf);
   const selectedCartId = useStoreMapUi((s) => s.selectedCartId);
   const selectCart = useStoreMapUi((s) => s.selectCart);
   const followCam = useStoreMapUi((s) => s.followCam);
@@ -92,6 +93,7 @@ export function IsometricStore() {
         maxDistance={260}
         target={[width / 2, 0, depth / 2]}
       />
+      {showPerf && <Stats />}
     </Canvas>
   );
 }

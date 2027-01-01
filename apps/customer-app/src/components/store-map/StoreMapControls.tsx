@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useSyncExternalStore } from 'react';
 import {
   Eye, EyeOff, Pause, Play, Plus, Minus, RotateCcw, Search, Crosshair, Warehouse,
-  Route, Tag, RefreshCcw,
+  Route, Tag, RefreshCcw, Gauge,
 } from 'lucide-react';
 import { cartSimulation } from '../../services/cartSimulationService';
 import { rigReset, rigZoom } from './cameraRig';
@@ -145,6 +145,13 @@ export function StoreMapControls() {
           active={!ui.showLabels}
         >
           <Tag className="h-4 w-4" />
+        </ToolButton>
+        <ToolButton
+          onClick={() => ui.setShowPerf(!ui.showPerf)}
+          label={ui.showPerf ? 'Hide perf overlay' : 'Show perf overlay'}
+          active={ui.showPerf}
+        >
+          <Gauge className="h-4 w-4" />
         </ToolButton>
         {hasSelection && (
           <>

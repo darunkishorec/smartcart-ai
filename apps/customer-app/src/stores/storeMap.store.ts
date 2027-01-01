@@ -17,6 +17,8 @@ interface StoreMapUiState {
   showRoutes: boolean;
   /** Floating cart ID labels in the 3D scene. */
   showLabels: boolean;
+  /** Debug overlay: FPS / draw-call readout (drei Stats). */
+  showPerf: boolean;
   followCam: boolean;
   cartSearch: string;
 
@@ -27,6 +29,7 @@ interface StoreMapUiState {
   setShowRoof: (v: boolean) => void;
   setShowRoutes: (v: boolean) => void;
   setShowLabels: (v: boolean) => void;
+  setShowPerf: (v: boolean) => void;
   setFollowCam: (v: boolean) => void;
   setCartSearch: (q: string) => void;
 }
@@ -39,6 +42,7 @@ export const useStoreMapUi = create<StoreMapUiState>((set) => ({
   showRoof: false,
   showRoutes: true,
   showLabels: true,
+  showPerf: false,
   followCam: false,
   cartSearch: '',
 
@@ -49,6 +53,7 @@ export const useStoreMapUi = create<StoreMapUiState>((set) => ({
   setShowRoof: (showRoof) => set({ showRoof }),
   setShowRoutes: (showRoutes) => set({ showRoutes }),
   setShowLabels: (showLabels) => set({ showLabels }),
+  setShowPerf: (showPerf) => set({ showPerf }),
   setFollowCam: (followCam) => set({ followCam }),
   setCartSearch: (cartSearch) => set({ cartSearch }),
 }));
