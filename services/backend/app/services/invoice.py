@@ -130,7 +130,8 @@ class InvoiceService:
         if invoice_id is not None:
             stmt = stmt.where(Invoice.id == invoice_id)
         else:
-            stmt = stmt.where(*filters)
+            for key, value in filters.items():
+                stmt = stmt.where(getattr(Invoice, key) == value)
         invoice = self.db.scalar(stmt)
         if invoice is None:
             raise APIException(404, "INVOICE_NOT_FOUND", "Invoice not found")

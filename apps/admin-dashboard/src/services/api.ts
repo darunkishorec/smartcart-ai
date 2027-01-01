@@ -10,7 +10,7 @@ import { createApi, createSessionTokenStore } from '@smartcart/api-client';
 export const adminTokenStore = createSessionTokenStore('smartcart-admin-api-auth');
 
 export const api = createApi({
-  baseUrl: import.meta.env.VITE_API_URL ?? 'http://localhost:8080/api/v1',
+  baseUrl: import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api/v1',
   tokenStore: adminTokenStore,
   onSessionExpired: () => {
     adminTokenStore.clear();

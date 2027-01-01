@@ -159,3 +159,83 @@ def test_checkout_requires_items(trolley_id: uuid.UUID) -> None:
         response = client.post(f"/api/v1/sessions/{session_id}/checkout", headers=headers)
         assert response.status_code == 409
         assert response.json()["errorCode"] == "CART_EMPTY"
+
+
+def test_duplicate_payment_and_single_invoice(trolley_id: uuid.UUID) -> None:
+    """Duplicate SUCCESS outcomes must not double-charge or double-invoice."""
+    with TestClient(app) as client:
+        headers = _login(client)
+        session_id = _start_session(client, headers, trolley_id)
+        client.post(
+            f"/api/v1/sessions/{session_id}/cart/items",
+            json={"productId": str(PRODUCT_ID), "quantity": 1},
+            headers=headers,
+        )
+        checkout = _checkout(client, headers, session_id)
+        payment_id = checkout["paymentSession"]["id"]
+        token = _qr_token(checkout["paymentSession"]["qrPayload"])
+        viewer_token = client.post("/api/v1/payments/pair", json={"token": token}).json()["data"]["viewerToken"]
+
+        # Pay once → SUCCESS; pay again → still SUCCESS, no second txn effect
+        first = client.post(
+            f"/api/v1/payments/viewer/{viewer_token}/outcome", json={"result": "SUCCESS"}
+        )
+        assert first.status_code == 200
+        assert first.json()["data"]["status"] == "COMPLETED"
+        txn_ref = first.json()["data"]["transaction"]["txnRef"]
+
+        second = client.post(
+            f"/api/v1/payments/viewer/{viewer_token}/outcome", json={"result": "SUCCESS"}
+        )
+        assert second.status_code == 200
+        # Idempotent — same transaction, no new attempt recorded
+        assert second.json()["data"]["transaction"]["txnRef"] == txn_ref
+
+        # Invoice issued once; repeat fetch returns the same invoice number
+        inv1 = client.get(f"/api/v1/payments/{payment_id}/invoice", headers=headers)
+        assert inv1.status_code == 200
+        inv2 = client.get(f"/api/v1/payments/{payment_id}/invoice", headers=headers)
+        assert inv2.json()["data"]["invoiceNumber"] == inv1.json()["data"]["invoiceNumber"]
+
+        # Public bill-QR lookup resolves the same invoice
+        pub = client.get(f"/api/v1/invoices/{inv1.json()['data']['invoiceNumber']}")
+        assert pub.status_code == 200
+        assert pub.json()["data"]["totalMinor"] == checkout["totalMinor"]
+
+        # Viewer invoice endpoint works for the paying device
+        vinv = client.get(f"/api/v1/payments/viewer/{viewer_token}/invoice")
+        assert vinv.status_code == 200
+        assert vinv.json()["data"]["invoiceNumber"] == inv1.json()["data"]["invoiceNumber"]
+
+
+def test_failed_payment_retry_then_success(trolley_id: uuid.UUID) -> None:
+    """FAILED is retryable; a later SUCCESS completes the same session."""
+    with TestClient(app) as client:
+        headers = _login(client)
+        session_id = _start_session(client, headers, trolley_id)
+        client.post(
+            f"/api/v1/sessions/{session_id}/cart/items",
+            json={"productId": str(PRODUCT_ID), "quantity": 1},
+            headers=headers,
+        )
+        checkout = _checkout(client, headers, session_id)
+        payment_id = checkout["paymentSession"]["id"]
+        token = _qr_token(checkout["paymentSession"]["qrPayload"])
+        viewer_token = client.post("/api/v1/payments/pair", json={"token": token}).json()["data"]["viewerToken"]
+
+        failed = client.post(
+            f"/api/v1/payments/viewer/{viewer_token}/outcome",
+            json={"result": "FAILED", "reason": "declined"},
+        )
+        assert failed.status_code == 200
+        assert failed.json()["data"]["status"] == "FAILED"
+
+        # No invoice for a failed payment
+        inv = client.get(f"/api/v1/payments/{payment_id}/invoice", headers=headers)
+        assert inv.status_code == 409
+
+        retried = client.post(
+            f"/api/v1/payments/viewer/{viewer_token}/outcome", json={"result": "SUCCESS"}
+        )
+        assert retried.status_code == 200
+        assert retried.json()["data"]["status"] == "COMPLETED"

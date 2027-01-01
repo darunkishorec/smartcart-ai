@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.core.database import get_db
+from app.core.rate_limit import rate_limit
 from app.models.user import User
 from app.schemas.common import ApiEnvelope
 from app.schemas.invoice import InvoiceResponse
@@ -45,6 +46,7 @@ def _broadcast_event(payment, event_type: str, **extra) -> dict:
 async def pair_checkout(
     req: PairRequest,
     db: Session = Depends(get_db),
+    _rl: None = rate_limit("payments.pair", limit=30, window_seconds=60),
 ) -> ApiEnvelope[PairedCheckoutResponse]:
     """Mobile pairing — the QR token is the credential; no user auth required."""
     service = PaymentService(db)
@@ -61,6 +63,7 @@ async def payment_outcome(
     viewer_token: str,
     req: OutcomeRequest,
     db: Session = Depends(get_db),
+    _rl: None = rate_limit("payments.outcome", limit=30, window_seconds=60),
 ) -> ApiEnvelope[PaymentStatusResponse]:
     """SIMULATED payment outcome from the paired device.
 
