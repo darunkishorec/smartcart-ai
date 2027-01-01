@@ -8,6 +8,8 @@ from sqlalchemy.orm import Session, selectinload
 from app.core.exceptions import APIException
 from app.models.order import Order
 from app.models.payment import PaymentSession
+from app.models.shopping import ShoppingCart, ShoppingSession
+from app.models.store import Trolley
 from app.models.transaction import PaymentTransaction
 from app.models.user import User
 from app.schemas.common import Page
@@ -78,7 +80,46 @@ class PaymentService:
         """Lazily expire open sessions past their TTL."""
         if payment.status in OPEN_STATUSES and payment.expires_at <= _now():
             payment.status = "EXPIRED"
+            self._sync_shopping_session(payment)
             self.db.commit()
+
+    def _sync_shopping_session(self, payment: PaymentSession) -> None:
+        """Keep the shopping session/cart/trolley consistent with the
+        payment outcome.
+
+        COMPLETED  → close the shopping session, complete + clear the
+                     cart, free the trolley.
+        EXPIRED / CANCELLED → reopen a CHECKOUT session to ACTIVE so the
+                     customer can retry; void the pending order.
+        FAILED / PENDING / PAIRED → untouched (retry still possible).
+        """
+        order = payment.order
+        if order is None or order.shopping_session_id is None:
+            return
+        session = self.db.get(ShoppingSession, order.shopping_session_id)
+        if session is None:
+            return
+        cart = self.db.scalar(
+            select(ShoppingCart).where(ShoppingCart.shopping_session_id == session.id)
+        )
+        trolley = self.db.get(Trolley, session.trolley_id)
+
+        if payment.status == "COMPLETED":
+            session.status = "COMPLETED"
+            session.ended_at = _now()
+            if cart is not None:
+                cart.status = "COMPLETED"
+                for item in list(cart.items):
+                    self.db.delete(item)
+            if trolley is not None and trolley.status == "IN_USE":
+                trolley.status = "AVAILABLE"
+        elif payment.status in ("EXPIRED", "CANCELLED"):
+            if session.status == "CHECKOUT":
+                session.status = "ACTIVE"
+                if cart is not None and cart.status == "CHECKOUT":
+                    cart.status = "ACTIVE"
+            if order.status == "PENDING":
+                order.status = "VOIDED"
 
     # -- mobile pairing -------------------------------------------------------
 
@@ -227,6 +268,7 @@ class PaymentService:
         payment.completed_at = _now()
         if order_status and payment.order is not None:
             payment.order.status = order_status
+        self._sync_shopping_session(payment)
         self.db.commit()
         return payment, event_type, txn
 
