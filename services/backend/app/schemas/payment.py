@@ -12,6 +12,8 @@ class PairRequest(BaseModel):
 
 
 class PairedItemResponse(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
     name: str
     quantity: int
     unit_price_minor: int = Field(alias="unitPriceMinor")

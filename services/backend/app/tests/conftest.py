@@ -13,7 +13,12 @@ from sqlalchemy import delete, select
 from app.core.database import Base, SessionLocal, engine
 from app.core.security import hash_password
 from app.models.catalog import Category, Product
+from app.models.invoice import Invoice
+from app.models.order import Order, OrderItem
+from app.models.payment import PaymentSession
 from app.models.scan import ScanEvent
+from app.models.shopping import CartItem, ShoppingCart, ShoppingSession
+from app.models.transaction import PaymentTransaction
 from app.models.inventory import Inventory
 from app.models.store import Store
 from app.models.user import Role, User
@@ -27,6 +32,18 @@ def _seed_test_data() -> None:
     db = SessionLocal()
     try:
         db.execute(delete(ScanEvent))
+        # Clear payment/order/session rows (FK-safe order) so reruns are isolated.
+        for model in (
+            PaymentTransaction,
+            Invoice,
+            PaymentSession,
+            OrderItem,
+            Order,
+            CartItem,
+            ShoppingCart,
+            ShoppingSession,
+        ):
+            db.execute(delete(model))
         roles = {
             "ADMIN": uuid.UUID("00000000-0000-0000-0000-000000000001"),
             "STAFF": uuid.UUID("00000000-0000-0000-0000-000000000002"),

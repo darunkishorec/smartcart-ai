@@ -153,9 +153,17 @@ class ShoppingService:
         return cart
 
     def _cart_response(self, cart: ShoppingCart) -> CartResponse:
+        # Query items directly — the loaded `cart.items` collection can be
+        # stale within a session that just mutated it (expire_on_commit=False).
+        rows = self.db.scalars(
+            select(CartItem)
+            .options(selectinload(CartItem.product).selectinload(Product.category))
+            .where(CartItem.cart_id == cart.id)
+            .order_by(CartItem.created_at)
+        ).all()
         items: list[CartItemResponse] = []
         subtotal = Decimal("0")
-        for item in sorted(cart.items, key=lambda i: i.created_at):
+        for item in rows:
             product = item.product
             if product is None:
                 continue
