@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useSyncExternalStore } from 'react';
 import {
-  Eye, EyeOff, Pause, Play, Plus, Minus, RotateCcw, Search, Crosshair,
+  Eye, EyeOff, Pause, Play, Plus, Minus, RotateCcw, Search, Crosshair, Warehouse,
+  Route, Tag, RefreshCcw,
 } from 'lucide-react';
 import { cartSimulation } from '../../services/cartSimulationService';
 import { rigReset, rigZoom } from './cameraRig';
@@ -82,6 +83,7 @@ export function StoreMapControls() {
           <button
             key={f.id}
             onClick={() => ui.setFilter(f.id)}
+            aria-pressed={ui.filter === f.id}
             className={`rounded-lg px-2.5 py-1.5 text-[10px] font-bold transition-colors ${
               ui.filter === f.id ? 'bg-[#2563EB] text-white' : 'text-slate-500 hover:bg-slate-100'
             }`}
@@ -91,12 +93,13 @@ export function StoreMapControls() {
         ))}
       </div>
 
-      {/* Camera + sim controls */}
-      <div className="flex flex-col gap-1.5 rounded-2xl border border-blue-100 bg-white/90 p-1.5 shadow-lg backdrop-blur">
+      {/* Camera + sim controls — wraps horizontally so the column never
+          collides with the cart details panel on the right edge. */}
+      <div className="flex max-w-[22rem] flex-wrap justify-end gap-1.5 rounded-2xl border border-blue-100 bg-white/90 p-1.5 shadow-lg backdrop-blur">
         <ToolButton onClick={() => rigZoom(0.78)} label="Zoom in"><Plus className="h-4 w-4" /></ToolButton>
         <ToolButton onClick={() => rigZoom(1.28)} label="Zoom out"><Minus className="h-4 w-4" /></ToolButton>
         <ToolButton onClick={rigReset} label="Reset camera"><RotateCcw className="h-4 w-4" /></ToolButton>
-        <div className="h-px bg-slate-100" />
+        <span className="mx-0.5 w-px self-stretch bg-slate-200" aria-hidden />
         <ToolButton
           onClick={() => cartSimulation.setPaused(!snap.paused)}
           label={snap.paused ? 'Resume simulation' : 'Pause simulation'}
@@ -105,20 +108,55 @@ export function StoreMapControls() {
           {snap.paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
         </ToolButton>
         <ToolButton
+          onClick={() => {
+            cartSimulation.reset();
+            ui.selectCart(null);
+            ui.setFollowCam(false);
+          }}
+          label="Reset simulation"
+        >
+          <RefreshCcw className="h-4 w-4" />
+        </ToolButton>
+        <span className="mx-0.5 w-px self-stretch bg-slate-200" aria-hidden />
+        <ToolButton
           onClick={() => ui.setShowCarts(!ui.showCarts)}
           label={ui.showCarts ? 'Hide cart markers' : 'Show cart markers'}
           active={!ui.showCarts}
         >
           {ui.showCarts ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
         </ToolButton>
+        <ToolButton
+          onClick={() => ui.setShowRoof(!ui.showRoof)}
+          label={ui.showRoof ? 'Hide roof (open view)' : 'Show roof'}
+          active={ui.showRoof}
+        >
+          <Warehouse className="h-4 w-4" />
+        </ToolButton>
+        <ToolButton
+          onClick={() => ui.setShowRoutes(!ui.showRoutes)}
+          label={ui.showRoutes ? 'Hide route lines' : 'Show route lines'}
+          active={!ui.showRoutes}
+        >
+          <Route className="h-4 w-4" />
+        </ToolButton>
+        <ToolButton
+          onClick={() => ui.setShowLabels(!ui.showLabels)}
+          label={ui.showLabels ? 'Hide cart labels' : 'Show cart labels'}
+          active={!ui.showLabels}
+        >
+          <Tag className="h-4 w-4" />
+        </ToolButton>
         {hasSelection && (
-          <ToolButton
-            onClick={() => ui.setFollowCam(!ui.followCam)}
-            label={ui.followCam ? 'Stop following' : 'Follow selected cart'}
-            active={ui.followCam}
-          >
-            <Crosshair className="h-4 w-4" />
-          </ToolButton>
+          <>
+            <span className="mx-0.5 w-px self-stretch bg-slate-200" aria-hidden />
+            <ToolButton
+              onClick={() => ui.setFollowCam(!ui.followCam)}
+              label={ui.followCam ? 'Stop following' : 'Follow selected cart'}
+              active={ui.followCam}
+            >
+              <Crosshair className="h-4 w-4" />
+            </ToolButton>
+          </>
         )}
       </div>
     </div>
@@ -138,6 +176,7 @@ function ToolButton({
       onClick={onClick}
       title={label}
       aria-label={label}
+      aria-pressed={active === undefined ? undefined : active}
       className={`flex h-9 w-9 items-center justify-center rounded-xl transition-colors ${
         active ? 'bg-[#2563EB] text-white' : 'text-slate-500 hover:bg-blue-50 hover:text-[#2563EB]'
       }`}

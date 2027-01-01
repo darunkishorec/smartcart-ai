@@ -34,6 +34,10 @@ export interface MapStats {
   /** 0–100 */
   occupancyPct: number;
   avgShoppingMinutes: number;
+  /** Carts that reached self-checkout this session. */
+  checkoutCount: number;
+  /** Carts that completed a full trip (entered → exited). */
+  completedCount: number;
 }
 
 /** UI-facing snapshot of a simulated cart (published ~4×/s). */

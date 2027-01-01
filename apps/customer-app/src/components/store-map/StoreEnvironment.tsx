@@ -1,39 +1,32 @@
 import { memo, useMemo, type ReactNode } from 'react';
-import { Line, Instances, Instance } from '@react-three/drei';
+import { Line, MeshReflectorMaterial } from '@react-three/drei';
 import * as THREE from 'three';
 import { GatedHtml } from './GatedHtml';
 import type { StoreLayout, Vec2 } from '@smartcart/types';
-import {
-  SHELF_DEPTH,
-  SHELF_HEIGHT,
-  SHELF_LENGTH,
-  aisleSpan,
-  shelfPlacement,
-} from '@smartcart/layout-engine';
+import { aisleSpan, shelfPlacement } from '@smartcart/layout-engine';
+import { ShelfInstances, type ShelfVisual } from './environment/ShelfInstances';
+import { CheckoutCounters } from './environment/CheckoutCounters';
+import { Wayfinding } from './environment/Wayfinding';
+import { Volumetrics } from './environment/Volumetrics';
+import { useStoreMapUi } from '../../stores/storeMap.store';
+import { EntranceGate, ExitGates } from './environment/Gates';
+import { BasketStacks, PromoEndcaps, Plants } from './environment/Props';
+import { Ceiling } from './environment/Ceiling';
+import { MATS } from './environment/materials';
+import { productColor } from './environment/palette';
+import { floorTexture } from './environment/textures';
 
 /**
  * Static supermarket environment for the digital twin:
- * tiled floor, framed glass perimeter, aisle corridors, gondola shelf
- * units with instanced merchandise, checkout counters, entrance/exit
- * gates, basket stacks, promo end-caps, plants, section labels.
+ * tiled floor, framed glass perimeter + skirting, aisle corridors,
+ * gondola/refrigerated shelf units with instanced merchandise,
+ * detailed checkout counters, entrance/exit gates, basket stacks,
+ * promo end-caps, plants, suspended ceiling with light fixtures,
+ * section labels.
  *
  * Visuals only — the walkable grid, A* routing and cart simulation in
  * cartSimulationService are untouched.
  */
-
-/** Muted, realistic product-pack palette (deterministic per product id). */
-const PRODUCT_COLORS = [
-  '#e11d48', '#2563eb', '#059669', '#d97706', '#7c3aed', '#0891b2',
-  '#dc2626', '#4f46e5', '#65a30d', '#c2410c', '#0d9488', '#9333ea',
-  '#ca8a04', '#475569', '#be185d', '#1d4ed8',
-];
-
-/** Stable hash → palette index so a product keeps its color everywhere. */
-function productColor(id: string): string {
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
-  return PRODUCT_COLORS[h % PRODUCT_COLORS.length];
-}
 
 interface Props {
   layout: StoreLayout;
@@ -48,6 +41,9 @@ interface Props {
   presentation?: 'overview' | 'navigation';
 }
 
+/** Aisles whose shelving reads as refrigerated display cases. */
+const FRIDGE_AISLES = new Set(['sec-dairy', 'sec-frozen', 'sec-meat']);
+
 export const StoreEnvironment = memo(function StoreEnvironment({
   layout,
   onSectionClick,
@@ -55,11 +51,48 @@ export const StoreEnvironment = memo(function StoreEnvironment({
 }: Props) {
   const { width, depth } = layout.dimensions;
   const nav = presentation === 'navigation';
+  // Open-roof cutaway: the overview twin hides the ceiling slab unless the
+  // user opts in; the chase-cam viewport always keeps it (camera stays
+  // below the ceiling plane — see TrolleyViewport ChaseCamera).
+  const showRoof = useStoreMapUi((s) => s.showRoof);
+  const roofVisible = nav || showRoof;
+
+  // Resolve every shelf to a render descriptor once — GPU-instanced.
+  const shelfVisuals = useMemo<ShelfVisual[]>(() => {
+    const out: ShelfVisual[] = [];
+    for (const shelf of layout.shelves) {
+      const pl = shelfPlacement(layout, shelf.id);
+      if (!pl) continue;
+      const aisle = layout.aisles.find((x) => x.id === pl.aisleId);
+      if (!aisle) continue;
+      // Rotate so local +Z (product face) points at the aisle centerline.
+      const aisleCenter: Vec2 =
+        aisle.orientation === 'horizontal'
+          ? { x: pl.center.x, y: aisle.offset }
+          : { x: aisle.offset, y: pl.center.y };
+      const rotationY = Math.atan2(
+        aisleCenter.x - pl.center.x,
+        aisleCenter.y - pl.center.y,
+      );
+      out.push({
+        x: pl.center.x,
+        z: pl.center.y,
+        rotationY,
+        variant: FRIDGE_AISLES.has(aisle.id) ? 'fridge' : 'gondola',
+        accent: productColor(aisle.id),
+        productIds: shelf.productIds,
+        aisleId: aisle.id,
+      });
+    }
+    return out;
+  }, [layout]);
 
   return (
     <group>
       <Floor width={width} depth={depth} />
       <PerimeterWalls layout={layout} />
+      {roofVisible && <Ceiling width={width} depth={depth} />}
+      <Volumetrics width={width} depth={depth} />
 
       {/* Aisle corridors + section labels + click zones */}
       {layout.aisles.map((a) => {
@@ -87,7 +120,7 @@ export const StoreEnvironment = memo(function StoreEnvironment({
                 horizontal
                   ? [
                       [span.from.x, 0.05, span.from.y - 1.7],
-                      [span.to.x, 0.05, span.to.y - 1.7],
+                      [span.to.x, 0.05, span.from.y - 1.7],
                     ]
                   : [
                       [span.from.x - 1.7, 0.05, span.from.y],
@@ -102,7 +135,7 @@ export const StoreEnvironment = memo(function StoreEnvironment({
                 horizontal
                   ? [
                       [span.from.x, 0.05, span.from.y + 1.7],
-                      [span.to.x, 0.05, span.to.y + 1.7],
+                      [span.to.x, 0.05, span.from.y + 1.7],
                     ]
                   : [
                       [span.from.x + 1.7, 0.05, span.from.y],
@@ -166,31 +199,8 @@ export const StoreEnvironment = memo(function StoreEnvironment({
         );
       })}
 
-      {/* Gondola shelves */}
-      {layout.shelves.map((shelf) => {
-        const pl = shelfPlacement(layout, shelf.id);
-        if (!pl) return null;
-        const aisle = layout.aisles.find((x) => x.id === pl.aisleId);
-        if (!aisle) return null;
-        // Rotate so local +Z (product face) points at the aisle centerline.
-        const aisleCenter: Vec2 =
-          aisle.orientation === 'horizontal'
-            ? { x: pl.center.x, y: aisle.offset }
-            : { x: aisle.offset, y: pl.center.y };
-        const rotationY = Math.atan2(
-          aisleCenter.x - pl.center.x,
-          aisleCenter.y - pl.center.y,
-        );
-        return (
-          <ShelfUnit
-            key={shelf.id}
-            x={pl.center.x}
-            z={pl.center.y}
-            rotationY={rotationY}
-            productIds={shelf.productIds}
-          />
-        );
-      })}
+      {/* Gondola / refrigerated shelves — fully GPU-instanced */}
+      <ShelfInstances shelves={shelfVisuals} />
 
       <CheckoutCounters layout={layout} presentation={presentation} />
       <EntranceGate layout={layout} presentation={presentation} />
@@ -198,58 +208,87 @@ export const StoreEnvironment = memo(function StoreEnvironment({
       <BasketStacks layout={layout} />
       <PromoEndcaps layout={layout} />
       <Plants layout={layout} />
+      <Wayfinding layout={layout} />
+      {!nav && <SectionHighlight shelfVisuals={shelfVisuals} />}
     </group>
   );
 });
 
 // ---------------------------------------------------------------------------
-// Floor — procedural 2 m tile texture, generated once
+// Section highlight — translucent emissive shell over shelves of the
+// selected aisle (overview view only).
 // ---------------------------------------------------------------------------
 
-function makeFloorTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d')!;
-  g.fillStyle = '#eceae4';
-  g.fillRect(0, 0, 256, 256);
-  // subtle per-tile value noise
-  for (let i = 0; i < 256; i += 128) {
-    for (let j = 0; j < 256; j += 128) {
-      const v = 236 + Math.floor(Math.random() * 10);
-      g.fillStyle = `rgb(${v},${v - 2},${v - 8})`;
-      g.fillRect(i, j, 128, 128);
-    }
-  }
-  // grout lines (tile = 2 m → texture repeat covers 2×2 m)
-  g.strokeStyle = '#d8d4ca';
-  g.lineWidth = 3;
-  for (let k = 0; k <= 256; k += 128) {
-    g.beginPath(); g.moveTo(k, 0); g.lineTo(k, 256); g.stroke();
-    g.beginPath(); g.moveTo(0, k); g.lineTo(256, k); g.stroke();
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 4;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+const HL_W = 2.75;
+const HL_H = 2.3;
+const HL_D = 1.25;
+const HL_EDGE_GEO = new THREE.EdgesGeometry(new THREE.BoxGeometry(HL_W, HL_H, HL_D));
+
+function SectionHighlight({ shelfVisuals }: { shelfVisuals: ShelfVisual[] }) {
+  const selected = useStoreMapUi((s) => s.selectedSectionId);
+  if (!selected) return null;
+  const targets = shelfVisuals.filter((s) => s.aisleId === selected);
+  if (targets.length === 0) return null;
+  return (
+    <group>
+      {targets.map((s, i) => (
+        <group key={i} position={[s.x, 0, s.z]} rotation={[0, s.rotationY, 0]}>
+          <mesh position={[0, HL_H / 2 - 0.05, 0]}>
+            <boxGeometry args={[HL_W, HL_H, HL_D]} />
+            <meshBasicMaterial
+              color="#2563eb"
+              transparent
+              opacity={0.1}
+              depthWrite={false}
+            />
+          </mesh>
+          <lineSegments geometry={HL_EDGE_GEO} position={[0, HL_H / 2 - 0.05, 0]}>
+            <lineBasicMaterial color="#60a5fa" transparent opacity={0.85} />
+          </lineSegments>
+        </group>
+      ))}
+    </group>
+  );
 }
+
+// ---------------------------------------------------------------------------
+// Floor — procedural porcelain tile texture (environment/textures.ts)
+// ---------------------------------------------------------------------------
 
 function Floor({ width, depth }: { width: number; depth: number }) {
   const texture = useMemo(() => {
-    const t = makeFloorTexture();
+    const t = floorTexture();
+    // texture covers 2×2 m → repeat over the full store
     t.repeat.set(width / 2, depth / 2);
     return t;
   }, [width, depth]);
   return (
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[width / 2, 0, depth / 2]} receiveShadow>
       <planeGeometry args={[width, depth]} />
-      <meshStandardMaterial map={texture} roughness={0.85} metalness={0.02} />
+      {/* Semi-polished porcelain: blurred planar reflection at 512²,
+          low mirror strength — reads as floor sheen, not a mirror. */}
+      <MeshReflectorMaterial
+        map={texture}
+        blur={[220, 50]}
+        resolution={512}
+        mixBlur={0.85}
+        mixStrength={1.6}
+        mirror={0.38}
+        depthScale={0.35}
+        minDepthThreshold={0.4}
+        maxDepthThreshold={1.4}
+        color="#d9d4c9"
+        metalness={0.06}
+        roughness={0.6}
+        envMapIntensity={0.55}
+      />
     </mesh>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Perimeter — framed glass walls with header band and POI openings
+// Perimeter — framed glass walls with header band and POI openings,
+// plus interior skirting boards at the floor line.
 // ---------------------------------------------------------------------------
 
 const WALL_H = 3.2;
@@ -283,13 +322,17 @@ function PerimeterWalls({ layout }: { layout: StoreLayout }) {
     : [];
 
   const glass = (
-    <meshStandardMaterial
-      color="#bcd2e8"
+    <meshPhysicalMaterial
+      color="#c3d9ec"
       transparent
-      opacity={0.28}
-      roughness={0.12}
-      metalness={0.35}
+      opacity={0.16}
+      roughness={0.05}
+      metalness={0.1}
+      clearcoat={0.6}
+      clearcoatRoughness={0.15}
+      envMapIntensity={1.6}
       side={THREE.DoubleSide}
+      depthWrite={false}
     />
   );
   const frame = <meshStandardMaterial color="#3f4c63" roughness={0.45} metalness={0.55} />;
@@ -377,363 +420,21 @@ function PerimeterWalls({ layout }: { layout: StoreLayout }) {
         rotY: Math.PI / 2,
         len: t - f,
       }))}
-    </group>
-  );
-}
 
-// ---------------------------------------------------------------------------
-// Gondola shelf unit — instanced merchandise, aisle-facing product side
-// ---------------------------------------------------------------------------
-
-const SHELF_ROWS = [0.42, 0.86, 1.3]; // product-row heights
-const PRODUCTS_PER_ROW = 7;
-
-function ShelfUnit({
-  x, z, rotationY, productIds,
-}: {
-  x: number; z: number; rotationY: number;
-  productIds: string[];
-}) {
-  const L = SHELF_LENGTH;
-  const D = SHELF_DEPTH;
-  const H = SHELF_HEIGHT;
-  const frameMat = <meshStandardMaterial color="#8d99ae" roughness={0.5} metalness={0.35} />;
-  const boardMat = <meshStandardMaterial color="#e8e4da" roughness={0.7} />;
-  const kickMat = <meshStandardMaterial color="#2f3b52" roughness={0.6} />;
-
-  // Instance transforms for product boxes: row × column grid on the +Z face.
-  const products = useMemo(() => {
-    const items: { id: string; pos: [number, number, number]; color: string; w: number; h: number }[] = [];
-    const ids = productIds.slice(0, SHELF_ROWS.length * PRODUCTS_PER_ROW);
-    ids.forEach((pid, i) => {
-      const row = Math.floor(i / PRODUCTS_PER_ROW);
-      const col = i % PRODUCTS_PER_ROW;
-      const jitter = ((i * 37) % 10) / 10 - 0.5; // ±0.05 deterministic jitter
-      items.push({
-        id: pid,
-        pos: [
-          -L / 2 + 0.35 + (col / (PRODUCTS_PER_ROW - 1)) * (L - 0.7) + jitter * 0.1,
-          SHELF_ROWS[row] + 0.17,
-          D / 2 - 0.28,
-        ],
-        color: productColor(pid),
-        w: 0.16 + ((i * 13) % 5) * 0.012,
-        h: 0.3 + ((i * 7) % 4) * 0.02,
-      });
-    });
-    return items;
-  }, [productIds, L, D]);
-
-  return (
-    <group position={[x, 0, z]} rotation={[0, rotationY, 0]}>
-      {/* kick plate */}
-      <mesh position={[0, 0.07, 0]} castShadow>
-        <boxGeometry args={[L, 0.14, D]} />
-        {kickMat}
+      {/* skirting boards — interior floor-line trim on all four walls.
+          Runs full length; across doorways it reads as a threshold strip. */}
+      <mesh position={[width / 2, 0.06, 0.04]} material={MATS.skirting} receiveShadow>
+        <boxGeometry args={[width, 0.12, 0.07]} />
       </mesh>
-      {/* side panels */}
-      {[-1, 1].map((s) => (
-        <mesh key={s} position={[(s * (L - 0.06)) / 2, H / 2 + 0.05, 0]} castShadow>
-          <boxGeometry args={[0.06, H, D]} />
-          {frameMat}
-        </mesh>
-      ))}
-      {/* back panel */}
-      <mesh position={[0, H / 2 + 0.05, -D / 2 + 0.03]}>
-        <boxGeometry args={[L - 0.06, H, 0.05]} />
-        {boardMat}
+      <mesh position={[width / 2, 0.06, depth - 0.04]} material={MATS.skirting} receiveShadow>
+        <boxGeometry args={[width, 0.12, 0.07]} />
       </mesh>
-      {/* shelf boards + price rails */}
-      {SHELF_ROWS.map((y, r) => (
-        <group key={r}>
-          <mesh position={[0, y, 0]} castShadow>
-            <boxGeometry args={[L - 0.1, 0.05, D - 0.04]} />
-            {boardMat}
-          </mesh>
-          {/* price rail on the aisle face */}
-          <mesh position={[0, y - 0.1, D / 2 + 0.005]}>
-            <boxGeometry args={[L - 0.1, 0.07, 0.02]} />
-            <meshStandardMaterial color="#f1f5f9" roughness={0.5} />
-          </mesh>
-          <mesh position={[0, y - 0.1, D / 2 + 0.012]}>
-            <boxGeometry args={[L - 0.1, 0.025, 0.012]} />
-            <meshStandardMaterial color="#2563eb" roughness={0.4} />
-          </mesh>
-        </group>
-      ))}
-      {/* canopy top */}
-      <mesh position={[0, H + 0.08, 0]} castShadow>
-        <boxGeometry args={[L + 0.1, 0.08, D + 0.12]} />
-        {boardMat}
+      <mesh position={[0.04, 0.06, depth / 2]} material={MATS.skirting} receiveShadow>
+        <boxGeometry args={[0.07, 0.12, depth]} />
       </mesh>
-      {/* hanging aisle sign strip */}
-      <mesh position={[0, H + 0.42, 0]}>
-        <boxGeometry args={[L * 0.6, 0.3, 0.04]} />
-        <meshStandardMaterial color="#1e3a8a" roughness={0.5} />
+      <mesh position={[width - 0.04, 0.06, depth / 2]} material={MATS.skirting} receiveShadow>
+        <boxGeometry args={[0.07, 0.12, depth]} />
       </mesh>
-
-      {/* instanced product boxes */}
-      {products.length > 0 && (
-        <Instances limit={products.length} range={products.length} frustumCulled={false}>
-          <boxGeometry args={[1, 1, 0.24]} />
-          <meshStandardMaterial roughness={0.55} />
-          {products.map((p) => (
-            <Instance
-              key={p.id}
-              position={p.pos}
-              scale={[p.w, p.h, 1]}
-              color={p.color}
-            />
-          ))}
-        </Instances>
-      )}
-    </group>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Checkout — counters with conveyor, card reader, bagging platform
-// ---------------------------------------------------------------------------
-
-function CheckoutCounters({ layout, presentation = 'overview' }: { layout: StoreLayout; presentation?: 'overview' | 'navigation' }) {
-  const nav = presentation === 'navigation';
-  const poi = layout.pointsOfInterest.find((p) => p.kind === 'checkout');
-  if (!poi) return null;
-  const counters = [-7.5, -2.5, 2.5, 7.5];
-  return (
-    <group>
-      {counters.map((dx, i) => (
-        <group key={i} position={[poi.position.x + dx, 0, poi.position.y - 2.1]}>
-          {/* counter body */}
-          <mesh position={[0, 0.5, 0]} castShadow>
-            <boxGeometry args={[3.4, 1.0, 1.3]} />
-            <meshStandardMaterial color="#f8fafc" roughness={0.35} />
-          </mesh>
-          {/* kick */}
-          <mesh position={[0, 0.05, 0]}>
-            <boxGeometry args={[3.4, 0.1, 1.3]} />
-            <meshStandardMaterial color="#334155" roughness={0.6} />
-          </mesh>
-          {/* conveyor belt */}
-          <mesh position={[-0.4, 1.03, 0]}>
-            <boxGeometry args={[2.2, 0.05, 0.7]} />
-            <meshStandardMaterial color="#1e293b" roughness={0.8} />
-          </mesh>
-          {/* card reader on a pole */}
-          <mesh position={[0.9, 1.35, -0.35]}>
-            <cylinderGeometry args={[0.025, 0.025, 0.6, 8]} />
-            <meshStandardMaterial color="#64748b" metalness={0.4} roughness={0.4} />
-          </mesh>
-          <mesh position={[0.9, 1.68, -0.35]} rotation={[0.3, 0, 0]}>
-            <boxGeometry args={[0.22, 0.16, 0.06]} />
-            <meshStandardMaterial color="#0f172a" roughness={0.4} />
-          </mesh>
-          {/* bagging platform at the far end */}
-          <mesh position={[1.85, 0.92, 0]}>
-            <boxGeometry args={[0.7, 0.06, 1.1]} />
-            <meshStandardMaterial color="#e2e8f0" roughness={0.7} />
-          </mesh>
-        </group>
-      ))}
-      {/* queue rails */}
-      {[-9.5, -5.5, -1.5, 2.5, 6.5, 10.5].map((dx) => (
-        <mesh key={dx} position={[poi.position.x + dx, 0.45, poi.position.y - 4.6]}>
-          <boxGeometry args={[0.06, 0.9, 0.06]} />
-          <meshStandardMaterial color="#94a3b8" metalness={0.5} roughness={0.4} />
-        </mesh>
-      ))}
-      <GatedHtml
-        anchor={[poi.position.x, 3.0, poi.position.y]}
-        position={[poi.position.x, 3.0, poi.position.y]}
-        center
-        distanceFactor={nav ? undefined : 40}
-        hideBeyond={nav ? 60 : 130}
-        showWithin={nav ? 52 : 115}
-        style={{ pointerEvents: 'none' }}
-      >
-        <div className="rounded-full bg-blue-700 px-3 py-1 text-[10px] font-bold text-white shadow">
-          SELF CHECKOUT
-        </div>
-      </GatedHtml>
-    </group>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Entrance / exit
-// ---------------------------------------------------------------------------
-
-function EntranceGate({ layout, presentation = 'overview' }: { layout: StoreLayout; presentation?: 'overview' | 'navigation' }) {
-  const nav = presentation === 'navigation';
-  const poi = layout.pointsOfInterest.find((p) => p.kind === 'entrance');
-  if (!poi) return null;
-  const { x, y } = poi.position;
-  return (
-    <group position={[x, 0, y]}>
-      {/* pillars + header beam matching the wall opening */}
-      {[-4.6, 4.6].map((dx) => (
-        <mesh key={dx} position={[dx, 1.75, 0]} castShadow>
-          <boxGeometry args={[0.55, 3.5, 0.55]} />
-          <meshStandardMaterial color="#2563eb" roughness={0.4} />
-        </mesh>
-      ))}
-      <mesh position={[0, 3.65, 0]}>
-        <boxGeometry args={[9.8, 0.5, 0.7]} />
-        <meshStandardMaterial color="#1e3a8a" roughness={0.4} />
-      </mesh>
-      {/* floor mat */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.04, 1.6]} receiveShadow>
-        <planeGeometry args={[8.4, 2.6]} />
-        <meshStandardMaterial color="#dbeafe" roughness={1} />
-      </mesh>
-      <GatedHtml
-        anchor={[x, 4.4, y]}
-        position={[0, 4.4, 0]}
-        center
-        distanceFactor={nav ? undefined : 40}
-        hideBeyond={nav ? 60 : 130}
-        showWithin={nav ? 52 : 115}
-        style={{ pointerEvents: 'none' }}
-      >
-        <div className="rounded-full bg-blue-700 px-3 py-1 text-[10px] font-bold text-white shadow">ENTRANCE</div>
-      </GatedHtml>
-    </group>
-  );
-}
-
-function ExitGates({ layout, presentation = 'overview' }: { layout: StoreLayout; presentation?: 'overview' | 'navigation' }) {
-  const nav = presentation === 'navigation';
-  const poi = layout.pointsOfInterest.find((p) => p.kind === 'exit');
-  if (!poi) return null;
-  const { x, y } = poi.position;
-  return (
-    <group position={[x, 0, y]}>
-      {[-2.4, 2.4].map((dz) => (
-        <mesh key={dz} position={[0, 1.5, dz]} castShadow>
-          <boxGeometry args={[0.55, 3, 0.55]} />
-          <meshStandardMaterial color="#f59e0b" roughness={0.4} />
-        </mesh>
-      ))}
-      <mesh position={[0, 3.15, 0]}>
-        <boxGeometry args={[0.7, 0.4, 5.6]} />
-        <meshStandardMaterial color="#b45309" roughness={0.4} />
-      </mesh>
-      {/* turnstile arms */}
-      {[-1.2, 1.2].map((dz) => (
-        <mesh key={dz} position={[0, 0.55, dz]} rotation={[0, 0.5, 0]}>
-          <boxGeometry args={[0.9, 0.05, 0.08]} />
-          <meshStandardMaterial color="#94a3b8" metalness={0.5} roughness={0.4} />
-        </mesh>
-      ))}
-      <GatedHtml
-        anchor={[x, 4, y]}
-        position={[0, 4, 0]}
-        center
-        distanceFactor={nav ? undefined : 40}
-        hideBeyond={nav ? 60 : 130}
-        showWithin={nav ? 52 : 115}
-        style={{ pointerEvents: 'none' }}
-      >
-        <div className="rounded-full bg-amber-600 px-3 py-1 text-[10px] font-bold text-white shadow">EXIT</div>
-      </GatedHtml>
-    </group>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Props & decor
-// ---------------------------------------------------------------------------
-
-function BasketStacks({ layout }: { layout: StoreLayout }) {
-  const entrance = layout.pointsOfInterest.find((p) => p.kind === 'entrance');
-  if (!entrance) return null;
-  const spots = [
-    { x: entrance.position.x - 6.5, y: entrance.position.y + 2.5 },
-    { x: entrance.position.x + 6.5, y: entrance.position.y + 2.5 },
-    { x: entrance.position.x - 8.5, y: entrance.position.y - 1.5 },
-  ];
-  return (
-    <group>
-      {spots.map((s, i) => (
-        <group key={i} position={[s.x, 0, s.y]}>
-          {/* stack of wire baskets */}
-          {[0, 1, 2, 3].map((b) => (
-            <mesh key={b} position={[0, 0.09 + b * 0.17, 0]} castShadow>
-              <boxGeometry args={[0.62, 0.14, 0.45]} />
-              <meshStandardMaterial color="#9aa7b8" metalness={0.45} roughness={0.45} wireframe={false} />
-            </mesh>
-          ))}
-          {/* one basket tilted on top */}
-          <mesh position={[0.1, 0.78, 0]} rotation={[0, 0.3, 0.15]}>
-            <boxGeometry args={[0.62, 0.14, 0.45]} />
-            <meshStandardMaterial color="#7d8ca0" metalness={0.45} roughness={0.45} />
-          </mesh>
-        </group>
-      ))}
-    </group>
-  );
-}
-
-function PromoEndcaps({ layout }: { layout: StoreLayout }) {
-  const entrance = layout.pointsOfInterest.find((p) => p.kind === 'entrance');
-  if (!entrance) return null;
-  const spots = [
-    { x: entrance.position.x - 11, y: entrance.position.y + 4, color: '#dc2626' },
-    { x: entrance.position.x + 11, y: entrance.position.y + 4, color: '#d97706' },
-  ];
-  return (
-    <group>
-      {spots.map((s, i) => (
-        <group key={i} position={[s.x, 0, s.y]}>
-          {/* promo tower */}
-          <mesh position={[0, 0.75, 0]} castShadow>
-            <boxGeometry args={[1.6, 1.5, 0.8]} />
-            <meshStandardMaterial color="#f8fafc" roughness={0.4} />
-          </mesh>
-          {/* header band */}
-          <mesh position={[0, 1.58, 0]}>
-            <boxGeometry args={[1.7, 0.22, 0.9]} />
-            <meshStandardMaterial color={s.color} roughness={0.4} />
-          </mesh>
-          {/* impulse items */}
-          {[-0.5, 0, 0.5].map((px, j) => (
-            <mesh key={j} position={[px, 0.35, 0.42]}>
-              <boxGeometry args={[0.3, 0.28, 0.16]} />
-              <meshStandardMaterial color={PRODUCT_COLORS[(i * 5 + j * 3) % PRODUCT_COLORS.length]} roughness={0.55} />
-            </mesh>
-          ))}
-        </group>
-      ))}
-    </group>
-  );
-}
-
-function Plants({ layout }: { layout: StoreLayout }) {
-  const spots = useMemo(() => {
-    const { width, depth } = layout.dimensions;
-    return [
-      { x: 3, y: 3 }, { x: width - 3, y: 3 }, { x: 3, y: depth - 3 }, { x: width - 3, y: depth - 3 },
-      { x: width / 2 - 14, y: 3.5 }, { x: width / 2 + 14, y: depth - 3.5 },
-    ];
-  }, [layout]);
-  return (
-    <group>
-      {spots.map((s, i) => (
-        <group key={i} position={[s.x, 0, s.y]}>
-          <mesh position={[0, 0.3, 0]} castShadow>
-            <cylinderGeometry args={[0.45, 0.35, 0.6, 10]} />
-            <meshStandardMaterial color="#8a6f4d" roughness={0.8} />
-          </mesh>
-          <mesh position={[0, 1.05, 0]} castShadow>
-            <icosahedronGeometry args={[0.55, 1]} />
-            <meshStandardMaterial color="#3f9142" roughness={0.7} flatShading />
-          </mesh>
-          <mesh position={[0.3, 1.4, 0.15]}>
-            <icosahedronGeometry args={[0.35, 1]} />
-            <meshStandardMaterial color="#2f7a33" roughness={0.7} flatShading />
-          </mesh>
-        </group>
-      ))}
     </group>
   );
 }

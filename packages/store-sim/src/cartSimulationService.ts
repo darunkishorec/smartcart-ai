@@ -1,5 +1,5 @@
 import type { StoreLayout, Vec2 } from '@smartcart/types';
-import { buildGrid, findPath, worldToCell, type LayoutGrid } from '@smartcart/layout-engine';
+import { aisleSpan, buildGrid, findPath, worldToCell, type LayoutGrid } from '@smartcart/layout-engine';
 import { DEMO_LAYOUT } from './storeMapLayout';
 import { randomItinerary, rng, stopAnchor, type RouteStop } from './cartRoutes';
 import type {
@@ -120,6 +120,9 @@ class CartSimulation {
   private seq = 0;
   private rand = rng(20260214);
   private finishedDurations: number[] = [];
+  /** Lifetime counters — reset() zeroes them for a deterministic replay. */
+  private checkoutCount = 0;
+  private completedCount = 0;
   /**
    * A* path cache keyed by start/goal grid cells. The layout (and therefore
    * the grid) is fixed for the lifetime of this service, so entries never
@@ -152,27 +155,34 @@ class CartSimulation {
 
   private buildSnapshot(): SimSnapshot {
     const now = Date.now();
-    const carts: CartSnapshot[] = [...this.carts.values()].map((c) => ({
-      journey: this.journeyFor(c),
-      id: c.id,
-      customerId: c.customerId,
-      status: c.status,
-      locationLabel: c.locationLabel,
-      aisleId: c.aisleId,
-      activity: c.activity,
-      progressPct: Math.round((c.stopsCompleted / Math.max(1, c.itinerary.length)) * 100),
-      productsScanned: c.productsScanned,
-      cartValueMinor: c.cartValueMinor,
-      nextDestination: c.targetIdx < c.itinerary.length ? c.itinerary[c.targetIdx].label : null,
-      enteredAt: c.enteredAt,
-      shoppingMinutes: Math.max(0, Math.round(((c.finishedAt ?? now) - c.enteredAt) / 60000)),
-    }));
+    const carts: CartSnapshot[] = [...this.carts.values()].map((c) => {
+      // Position-derived attribution — aisleId/locationLabel reflect where
+      // the cart actually IS right now, not the stop it is traveling to.
+      const aisleId = this.aisleAt(c.position);
+      return {
+        journey: this.journeyFor(c),
+        id: c.id,
+        customerId: c.customerId,
+        status: c.status,
+        locationLabel: this.locationLabelFor(c, aisleId),
+        aisleId,
+        activity: c.activity,
+        progressPct: Math.round((c.stopsCompleted / Math.max(1, c.itinerary.length)) * 100),
+        productsScanned: c.productsScanned,
+        cartValueMinor: c.cartValueMinor,
+        nextDestination: c.targetIdx < c.itinerary.length ? c.itinerary[c.targetIdx].label : null,
+        enteredAt: c.enteredAt,
+        shoppingMinutes: Math.max(0, Math.round(((c.finishedAt ?? now) - c.enteredAt) / 60000)),
+      };
+    });
     carts.sort((a, b) => a.id.localeCompare(b.id));
 
     const aisleSet = new Set<string>();
     let shopping = 0;
     for (const c of this.carts.values()) {
-      if (c.aisleId) aisleSet.add(c.aisleId);
+      const aid = this.aisleAt(c.position);
+      // The checkout lane is a corridor, not a shopping aisle.
+      if (aid && aid !== 'sec-checkout') aisleSet.add(aid);
       if (c.status === 'shopping' || c.status === 'paused') shopping++;
     }
     const stats: MapStats = {
@@ -181,6 +191,8 @@ class CartSimulation {
       busyAisles: aisleSet.size,
       occupancyPct: Math.round((this.carts.size / MAX_CARTS) * 100),
       avgShoppingMinutes: this.avgShoppingMinutes(),
+      checkoutCount: this.checkoutCount,
+      completedCount: this.completedCount,
     };
 
     return {
@@ -213,13 +225,50 @@ class CartSimulation {
 
   private avgShoppingMinutes(): number {
     const now = Date.now();
-    const durations = [
-      ...this.finishedDurations,
-      ...[...this.carts.values()].map((c) => now - c.enteredAt),
-    ];
+    // Prefer completed trips — averaging in-progress elapsed times biases
+    // the stat upward the longer anyone shops. Fall back to active carts
+    // only until the first trip completes.
+    const durations = this.finishedDurations.length
+      ? [...this.finishedDurations]
+      : [...this.carts.values()].map((c) => now - c.enteredAt);
     if (!durations.length) return 0;
     const avg = durations.reduce((a, b) => a + b, 0) / durations.length;
     return Math.round(avg / 60000);
+  }
+
+  /** Nearest aisle centerline within reach of the cart (shelf faces sit
+   *  ~2.1 m off-center, corridor walkers ~0 m — 3 m covers both). */
+  private aisleAt(pos: Vec2): string | null {
+    let best: string | null = null;
+    let bestD = 3.0;
+    for (const aisle of this.layout.aisles) {
+      const span = aisleSpan(aisle);
+      const dx = span.to.x - span.from.x;
+      const dy = span.to.y - span.from.y;
+      const len2 = dx * dx + dy * dy || 1;
+      let t = ((pos.x - span.from.x) * dx + (pos.y - span.from.y) * dy) / len2;
+      t = Math.max(0, Math.min(1, t));
+      const d = Math.hypot(pos.x - (span.from.x + dx * t), pos.y - (span.from.y + dy * t));
+      if (d < bestD) {
+        bestD = d;
+        best = aisle.id;
+      }
+    }
+    return best;
+  }
+
+  /** Human "where is the cart right now" — POI first, then aisle name. */
+  private locationLabelFor(c: SimCart, aisleId: string | null): string {
+    for (const p of this.layout.pointsOfInterest) {
+      if (Math.hypot(c.position.x - p.position.x, c.position.y - p.position.y) < 3.5) {
+        return p.name;
+      }
+    }
+    if (aisleId) {
+      const aisle = this.layout.aisles.find((a) => a.id === aisleId);
+      if (aisle) return aisle.name;
+    }
+    return 'In store';
   }
 
   /**
@@ -281,7 +330,8 @@ class CartSimulation {
 
   private spawnCart(delayMs = 0) {
     window.setTimeout(() => {
-      if (this.carts.size >= MAX_CARTS) return;
+      // Respect pause — a spawn scheduled before pausing must not slip in.
+      if (this.paused || this.carts.size >= MAX_CARTS) return;
       const rand = this.rand;
       const id = `SC-${String(++this.seq).padStart(3, '0')}`;
       const entrance = this.layout.pointsOfInterest.find((p) => p.kind === 'entrance');
@@ -355,6 +405,7 @@ class CartSimulation {
   }
 
   private finishCart(cart: SimCart) {
+    this.completedCount++;
     this.finishedDurations.push(Date.now() - cart.enteredAt);
     if (this.finishedDurations.length > 20) this.finishedDurations.shift();
     this.carts.delete(cart.id);
@@ -441,6 +492,7 @@ class CartSimulation {
       this.pushEvent(cart.id, `${cart.id} reached ${stop.label}`, 'arrive');
     } else {
       // checkout
+      this.checkoutCount++;
       cart.status = 'checkout';
       cart.color = CART_STATUS_COLORS.checkout;
       cart.activity = 'Self-checkout';
@@ -614,6 +666,28 @@ class CartSimulation {
 
   setPaused(paused: boolean) {
     this.paused = paused;
+    this.publish();
+  }
+
+  /**
+   * Restart the simulation: drop all AI carts and events, reseed the PRNG
+   * for a deterministic replay, and respawn the opening crowd.
+   * Externally-driven carts (the customer's guided trolley) survive —
+   * they re-sync from their pose source on the next tick.
+   */
+  reset() {
+    const externals = [...this.carts.values()].filter((c) => c.external);
+    this.carts.clear();
+    for (const c of externals) this.carts.set(c.id, c);
+    this.events = [];
+    this.finishedDurations = [];
+    this.checkoutCount = 0;
+    this.completedCount = 0;
+    this.seq = 0;
+    this.rand = rng(20260214);
+    this.spawnCooldownMs = 0;
+    this.tickCount = 0;
+    for (let i = 0; i < TARGET_MIN; i++) this.spawnCart(i * 350);
     this.publish();
   }
 

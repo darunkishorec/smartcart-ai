@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html, Line, Trail } from '@react-three/drei';
 import * as THREE from 'three';
-import { cartSimulation, CART_STATUS_COLORS } from '../../services/cartSimulationService';
+import { cartSimulation, CART_STATUS_COLORS, stopAnchor } from '../../services/cartSimulationService';
 import { TrolleyModel } from './TrolleyModel';
 import { useStoreMapUi } from '../../stores/storeMap.store';
 import type { CartSnapshot } from '../../types/storeMap';
@@ -28,12 +28,15 @@ const _posTmp = new THREE.Vector3();
 export function SmartCartMarker({ cartId, snapshot }: Props) {
   const groupRef = useRef<THREE.Group>(null);
   const ringRef = useRef<THREE.Mesh>(null);
+  const destRef = useRef<THREE.Mesh>(null);
   const [hovered, setHovered] = useState(false);
   // Distance-gate the DOM labels: hide when the cart is far from camera.
   const [labelsVisible, setLabelsVisible] = useState(true);
 
   const selectedCartId = useStoreMapUi((s) => s.selectedCartId);
   const selectCart = useStoreMapUi((s) => s.selectCart);
+  const showRoutes = useStoreMapUi((s) => s.showRoutes);
+  const showLabels = useStoreMapUi((s) => s.showLabels);
   const selected = selectedCartId === cartId;
 
   const color = CART_STATUS_COLORS[snapshot.status] ?? '#64748b';
@@ -51,6 +54,14 @@ export function SmartCartMarker({ cartId, snapshot }: Props) {
       legRoute: live.leg && live.leg.length > 1 ? toPoints(live.leg) : null,
     };
   }, [selected, cartId, snapshot.status, snapshot.progressPct]);
+
+  // Next-stop anchor — small pulsing marker so every cart's destination is
+  // visible without selecting it. Recomputed on stop changes (~4 Hz snap).
+  const destAnchor = useMemo(() => {
+    const live = cartSimulation.getCart(cartId);
+    if (!live || live.targetIdx >= live.itinerary.length) return null;
+    return stopAnchor(cartSimulation.layout, live.itinerary[live.targetIdx]);
+  }, [cartId, snapshot.status, snapshot.nextDestination, snapshot.progressPct]);
 
   useFrame((state) => {
     const g = groupRef.current;
@@ -72,12 +83,16 @@ export function SmartCartMarker({ cartId, snapshot }: Props) {
     while (diff < -Math.PI) diff += Math.PI * 2;
     g.rotation.y += diff * 0.18;
 
-    // Pulse the status ring.
+    // Pulse the status ring and destination marker.
     if (ringRef.current) {
       const s = 1 + Math.sin(state.clock.elapsedTime * 4 + cartId.length) * 0.08;
       ringRef.current.scale.setScalar(s);
       (ringRef.current.material as THREE.MeshBasicMaterial).opacity =
         0.35 + Math.sin(state.clock.elapsedTime * 4) * 0.15;
+    }
+    if (destRef.current) {
+      const s = 1 + Math.sin(state.clock.elapsedTime * 3 + cartId.length * 1.7) * 0.15;
+      destRef.current.scale.set(s, 1, s);
     }
   });
 
@@ -89,11 +104,25 @@ export function SmartCartMarker({ cartId, snapshot }: Props) {
   return (
     <group>
       {/* Selected-cart route highlight */}
-      {fullRoute && (
+      {showRoutes && fullRoute && (
         <Line points={fullRoute} color="#93c5fd" lineWidth={2} transparent opacity={0.7} />
       )}
-      {legRoute && (
+      {showRoutes && legRoute && (
         <Line points={legRoute} color="#2563eb" lineWidth={3.5} transparent opacity={0.95} />
+      )}
+
+      {/* Next-destination marker — subtle pulsing pin at the upcoming stop */}
+      {showRoutes && destAnchor && (
+        <group position={[destAnchor.x, 0, destAnchor.y]}>
+          <mesh ref={destRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.07, 0]}>
+            <ringGeometry args={[0.32, 0.42, 24]} />
+            <meshBasicMaterial color={color} transparent opacity={0.55} side={THREE.DoubleSide} />
+          </mesh>
+          <mesh position={[0, 0.9, 0]}>
+            <coneGeometry args={[0.12, 0.3, 4]} />
+            <meshBasicMaterial color={color} transparent opacity={0.7} />
+          </mesh>
+        </group>
       )}
 
       <Trail width={1.1} length={4.5} color={color} attenuation={(t) => t * t}>
@@ -127,7 +156,7 @@ export function SmartCartMarker({ cartId, snapshot }: Props) {
 
           {/* floating id label — inside the moving group so it follows the
               cart; distance-gated to avoid DOM work for far carts */}
-          {labelsVisible && (
+          {showLabels && labelsVisible && (
             <Html position={[0, 1.7, 0]} center distanceFactor={34} zIndexRange={[5, 0]}>
               <button
                 onClick={(e) => {
@@ -146,7 +175,7 @@ export function SmartCartMarker({ cartId, snapshot }: Props) {
           )}
 
           {/* hover tooltip */}
-          {labelsVisible && (hovered || selected) && (
+          {showLabels && labelsVisible && (hovered || selected) && (
             <Html position={[0, 2.6, 0]} center distanceFactor={30} zIndexRange={[20, 0]}>
               <div className="w-44 rounded-xl border border-slate-200 bg-white/95 p-2.5 text-left shadow-xl backdrop-blur">
                 <p className="text-[11px] font-bold text-slate-800">{cartId} · {snapshot.customerId}</p>

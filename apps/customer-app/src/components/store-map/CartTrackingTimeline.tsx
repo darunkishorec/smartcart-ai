@@ -42,7 +42,7 @@ export function CartTrackingTimeline() {
                           {stage.state === 'done' ? <Check className="h-3 w-3" /> : i + 1}
                         </span>
                         <span
-                          className={`mt-1 max-w-[64px] truncate text-center text-[8px] font-medium leading-tight ${
+                          className={`mt-1 max-w-[76px] truncate text-center text-[9px] font-medium leading-tight ${
                             stage.state === 'upcoming' ? 'text-slate-300' : 'text-slate-500'
                           }`}
                         >

@@ -18,9 +18,11 @@ export function CartDetailsPanel() {
   const color = CART_STATUS_COLORS[cart.status] ?? '#64748b';
   const totalStops = cart.journey.length;
   const doneStops = cart.journey.filter((j) => j.state === 'done').length;
+  // This cart's own event history (newest first) — same feed as Live activity.
+  const cartEvents = snap.events.filter((e) => e.cartId === cart.id).slice(0, 4);
 
   return (
-    <div className="absolute right-3 top-28 z-10 w-72 rounded-2xl border border-blue-100 bg-white/90 shadow-xl shadow-blue-900/10 backdrop-blur">
+    <div className="absolute right-3 top-36 z-10 w-72 rounded-2xl border border-blue-100 bg-white/90 shadow-xl shadow-blue-900/10 backdrop-blur">
       <div className="flex items-start justify-between border-b border-slate-100 p-3.5">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-widest text-[#2563EB]">
@@ -76,6 +78,25 @@ export function CartDetailsPanel() {
             {doneStops}/{totalStops} journey stages
           </p>
         </div>
+
+        {/* movement history — events this cart generated */}
+        {cartEvents.length > 0 && (
+          <div className="rounded-xl bg-slate-50 p-2.5">
+            <p className="mb-1.5 text-[9px] font-bold uppercase tracking-widest text-slate-400">
+              Recent activity
+            </p>
+            <ul className="space-y-1">
+              {cartEvents.map((ev) => (
+                <li key={ev.id} className="flex items-baseline justify-between gap-2 text-[10px]">
+                  <span className="text-slate-600">{ev.text.replace(`${cart.id} `, '')}</span>
+                  <span className="shrink-0 tabular-nums text-slate-400">
+                    {new Date(ev.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         <button
           onClick={() => setFollowCam(!followCam)}

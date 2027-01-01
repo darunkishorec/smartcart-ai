@@ -10,6 +10,8 @@ import { useUiStore } from '../../stores/ui.store';
 import { useSessionStore } from '../../stores/session.store';
 import { WelcomePage } from '../../pages/WelcomePage';
 import { ensureBackendSession } from '../../services/sessionSync.service';
+import { useCartStore } from '../../stores/cart.store';
+import { playCartAdd, playCartRemove } from '../../lib/sounds';
 
 /**
  * Customer app shell.
@@ -30,6 +32,21 @@ export function AppShell() {
   useEffect(() => {
     if (session) void ensureBackendSession();
   }, [session?.id]);
+
+  // Cart audio feedback — diff total quantity on every store change so
+  // add/remove/quantity edits all produce the right cue. Zustand persist
+  // rehydrates before this subscription attaches, so no spurious sound.
+  useEffect(() => {
+    const total = (items: { quantity: number }[]) =>
+      items.reduce((s, i) => s + i.quantity, 0);
+    let prev = total(useCartStore.getState().items);
+    return useCartStore.subscribe((state) => {
+      const next = total(state.items);
+      if (next > prev) playCartAdd();
+      else if (next < prev) playCartRemove();
+      prev = next;
+    });
+  }, []);
 
   // Onboarding gate — every shopping flow requires an active session.
   if (!session) {
@@ -65,18 +82,32 @@ export function AppShell() {
       </aside>
 
       {/* Cart drawer — mobile / narrow */}
-      {cartDrawerOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <button
-            aria-label="Close cart"
-            className="absolute inset-0 bg-foreground/30"
-            onClick={() => setCartDrawerOpen(false)}
-          />
-          <div className="absolute inset-y-0 right-0 flex w-[min(24rem,90vw)] flex-col border-l border-border bg-surface shadow-overlay">
-            <CartPanel onClose={() => setCartDrawerOpen(false)} />
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {cartDrawerOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="fixed inset-0 z-50 lg:hidden"
+          >
+            <button
+              aria-label="Close cart"
+              className="absolute inset-0 bg-foreground/30"
+              onClick={() => setCartDrawerOpen(false)}
+            />
+            <motion.div
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ type: 'spring', damping: 32, stiffness: 320 }}
+              className="absolute inset-y-0 right-0 flex w-[min(24rem,90vw)] flex-col border-l border-border bg-surface shadow-overlay"
+            >
+              <CartPanel onClose={() => setCartDrawerOpen(false)} />
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <BottomNav />
       <ToastViewport />

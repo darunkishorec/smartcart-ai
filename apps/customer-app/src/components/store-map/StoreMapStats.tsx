@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { cartSimulation } from '../../services/cartSimulationService';
-import { ShoppingCart, Users, Route, Building2, Timer } from 'lucide-react';
+import { ShoppingCart, Users, Route, Building2, Timer, ReceiptText, Flag } from 'lucide-react';
 
 /** Floating live-stat cards across the top of the map. */
 export function StoreMapStats() {
@@ -13,6 +13,8 @@ export function StoreMapStats() {
     { icon: Route, label: 'Busy AIsles', value: s.busyAisles, suffix: '' },
     { icon: Building2, label: 'Store Occupancy', value: s.occupancyPct, suffix: '%' },
     { icon: Timer, label: 'Avg Shopping Time', value: s.avgShoppingMinutes, suffix: ' min' },
+    { icon: ReceiptText, label: 'Checkouts', value: s.checkoutCount, suffix: '' },
+    { icon: Flag, label: 'Trips Completed', value: s.completedCount, suffix: '' },
   ];
 
   return (
@@ -36,7 +38,7 @@ export function StoreMapStats() {
                 {it.value}
                 <span className="text-[10px] font-medium text-slate-400">{it.suffix}</span>
               </p>
-              <p className="whitespace-nowrap text-[9px] font-medium uppercase tracking-wide text-slate-400">
+              <p className="whitespace-nowrap text-[10px] font-medium text-slate-500">
                 {it.label}
               </p>
             </div>

@@ -11,6 +11,12 @@ interface StoreMapUiState {
   selectedSectionId: string | null;
   filter: CartStatusFilter;
   showCarts: boolean;
+  /** Overview-mode ceiling slab. Off by default (open-roof cutaway). */
+  showRoof: boolean;
+  /** Planned route polylines for the selected cart. */
+  showRoutes: boolean;
+  /** Floating cart ID labels in the 3D scene. */
+  showLabels: boolean;
   followCam: boolean;
   cartSearch: string;
 
@@ -18,6 +24,9 @@ interface StoreMapUiState {
   selectSection: (id: string | null) => void;
   setFilter: (f: CartStatusFilter) => void;
   setShowCarts: (v: boolean) => void;
+  setShowRoof: (v: boolean) => void;
+  setShowRoutes: (v: boolean) => void;
+  setShowLabels: (v: boolean) => void;
   setFollowCam: (v: boolean) => void;
   setCartSearch: (q: string) => void;
 }
@@ -27,6 +36,9 @@ export const useStoreMapUi = create<StoreMapUiState>((set) => ({
   selectedSectionId: null,
   filter: 'all',
   showCarts: true,
+  showRoof: false,
+  showRoutes: true,
+  showLabels: true,
   followCam: false,
   cartSearch: '',
 
@@ -34,6 +46,9 @@ export const useStoreMapUi = create<StoreMapUiState>((set) => ({
   selectSection: (selectedSectionId) => set({ selectedSectionId }),
   setFilter: (filter) => set({ filter }),
   setShowCarts: (showCarts) => set({ showCarts }),
+  setShowRoof: (showRoof) => set({ showRoof }),
+  setShowRoutes: (showRoutes) => set({ showRoutes }),
+  setShowLabels: (showLabels) => set({ showLabels }),
   setFollowCam: (followCam) => set({ followCam }),
   setCartSearch: (cartSearch) => set({ cartSearch }),
 }));
